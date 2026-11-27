@@ -8,7 +8,7 @@ from .ocr import read_pages
 from .postprocess import postprocess
 from ..models import ProcessingState
 from ..imaging import prepare_displays
-from ..terminology.suggest import code_diagnoses
+from .document_date import document_date
 
 
 def run(pages, folder, patient, settings, publish):
@@ -25,7 +25,7 @@ def run(pages, folder, patient, settings, publish):
         ocr_pages = read_pages(expanded, folder, settings)
         text = '\n'.join(line.text for page in ocr_pages for line in page.lines)
         state, found, flags, names = check_identity(text, patient)
-        publish(ocr_pages=ocr_pages, identity_check=state, identity_found_text=found, flags=flags,
+        publish(document_date=document_date(ocr_pages), ocr_pages=ocr_pages, identity_check=state, identity_found_text=found, flags=flags,
                 processing=ProcessingState(step='extracting', message='Extracting medications and diagnoses.'))
         masker = Masker(patient, names)
         result = extract(ocr_pages, masker, settings)
@@ -36,8 +36,6 @@ def run(pages, folder, patient, settings, publish):
             lines = [by_id[key] for key in raw.line_ids if key in by_id]
             item = postprocess(raw, lines, index)
             items.append(ground(item, raw, ocr_pages))
-        publish(processing=ProcessingState(step='coding', message='Finding verified ICD-10-GM suggestions for review.'))
-        items = code_diagnoses(items, settings, masker)
         # The LLM can only contribute headings actually present in the unmasked OCR.
         from .grounding import collapsed
         headings = [heading for heading in result.section_headings if collapsed(heading) and collapsed(heading) in collapsed(text)]

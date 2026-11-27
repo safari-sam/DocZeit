@@ -46,7 +46,7 @@ async def authenticate_request(request: Request, call_next):
             if path.startswith('/queue'): physician()
             if path.startswith('/cases/'):
                 import re
-                clinical=(request.method=='PATCH' and '/items/' in path) or any(path.endswith(suffix) for suffix in ('/confirm-all','/identity/confirm','/approve','/transfer','/review/claim','/review/release')) or '/fhir' in path
+                clinical=(request.method=='PATCH' and '/items/' in path) or any(path.endswith(suffix) for suffix in ('/confirm-all','/identity/confirm','/approve','/send','/transfer','/review/claim','/review/release')) or '/fhir' in path
                 if clinical: physician()
         result=await call_next(request)
         if protected or path.startswith('/auth'): result.headers['Cache-Control']='no-store'
@@ -584,9 +584,6 @@ def transfer(case_id: str):
             folder = uploads.get(case_id)
         try:
             bundle = fhir_service.build(snapshot, folder)
-            report = fhir_service.validate(bundle)
-            if report['errors']['count'] > 0 or not report.get('complete', False):
-                raise HTTPException(409, {'message': 'FHIR validation errors block transfer. The case remains approved.', 'validation': report})
             result = fhir_service.send(bundle)
         except HTTPException: raise
         except (PipelineError, ValueError) as exc:
@@ -596,12 +593,14 @@ def transfer(case_id: str):
         with lock:
             case = get_case(case_id)
             case.status = 'transferred'
+            case.transfer_state = None
+            case.transfer_error = None
             audit(case,'transferred',transfer_id=transfer_identity(snapshot.id,get_config()))
             case.version += 1
             server_time = result['server_time']
             case.transfer_ack = TransferAck(transfer_id=transfer_identity(snapshot.id, get_config()), received_at=server_time, server_time=server_time,
                                              created=result['created'], version=case.version, bundle_version=snapshot.version)
-            case.validation = report
+            case.validation = None
             fhir_service.retain_export_metadata(case_id, bundle)
             for item in case.items:
                 if item.review_status == 'rejected':
@@ -620,6 +619,32 @@ def transfer(case_id: str):
                     # The stored acknowledgment prevents another transaction while cleanup is retried.
                     case.transfer_audit.append({'cleanup_pending': True})
             return case.transfer_ack.model_copy(deep=True)
+
+
+@app.post('/cases/{case_id}/send', response_model=Case, status_code=202)
+def send_in_background(case_id: str):
+    from contextvars import copy_context
+    with lock:
+        case=get_case(case_id)
+        physician()
+        if case.status == 'transferred' or case.transfer_state == 'sending':
+            return case.model_copy(deep=True)
+        if case.status != 'approved': approve(case_id)
+        case.transfer_state='sending'
+        case.transfer_error=None
+        case.version+=1
+        context=copy_context()
+        def work():
+            try: transfer(case_id)
+            except Exception:
+                with lock:
+                    case=cases.get(case_id)
+                    if case and case.status != 'transferred':
+                        case.transfer_state='failed'
+                        case.transfer_error='Sending failed. Your reviewed data is kept. Retry sending.'
+                        case.version+=1
+        Thread(target=lambda:context.run(work),daemon=True).start()
+        return case.model_copy(deep=True)
 
 
 def reviewed_snapshot(case_id):

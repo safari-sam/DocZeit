@@ -73,11 +73,16 @@ def run():
             call(doctor,'POST',f'/cases/{cid}/confirm-all',json={'item_ids':[i['id'] for i in case['items'] if i['type']==kind]})
         reviewed=call(doctor,'GET',f'/cases/{cid}')
         assert all(i['review_status']=='confirmed' for i in reviewed['items'])
-        report=call(doctor,'POST',f'/cases/{cid}/fhir/validate')
-        print('OFFICIAL VALIDATION',report['errors']['count'],'ERRORS',report['warnings']['count'],'WARNINGS',flush=True)
-        assert report['complete'] and report['errors']['count']==0
-        call(doctor,'POST',f'/cases/{cid}/approve')
-        ack=call(doctor,'POST',f'/cases/{cid}/transfer')
+        queued=call(doctor,'POST',f'/cases/{cid}/send',expected=202)
+        assert queued['transfer_state']=='sending'
+        for _ in range(120):
+            completed=call(doctor,'GET',f'/cases/{cid}')
+            if completed['status']=='transferred':break
+            if completed.get('transfer_state')=='failed':raise RuntimeError('Background transfer failed')
+            time.sleep(1)
+        assert completed['status']=='transferred'
+        ack=completed['transfer_ack']
+        print('BACKGROUND TRANSFER WITHOUT AUTOMATIC VALIDATION OK',flush=True)
         assert call(doctor,'POST',f'/cases/{cid}/transfer')==ack
         imports=call(doctor,'GET',f"/workstation/patients/{erika['id']}/imports")
         imported=next(i for i in imports if i['transfer_id']==ack['transfer_id'])

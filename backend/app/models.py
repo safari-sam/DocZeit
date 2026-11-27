@@ -204,6 +204,9 @@ class Case(Model):
     section_headings: list[str] = Field(default_factory=list)
     review_completed_at: datetime | None = None
     validation: dict | None = None
+    document_date: str | None = None
+    transfer_state: Literal['sending','failed'] | None = None
+    transfer_error: str | None = None
     transfer_audit: list[dict] = Field(default_factory=list)
     processing: ProcessingState | None = None
 

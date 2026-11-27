@@ -5,11 +5,12 @@ import {createMemoryRouter, Outlet, RouterProvider} from 'react-router';
 import {Overview} from '../src/Overview';
 import {ItemEditor} from '../src/ItemEditor';
 import {Summary} from '../src/Summary';
+import {Done} from '../src/Done';
 import {api} from '../src/api';
 import type {Case, Context, Item} from '../src/types';
 import {reviewItems} from './fixtures';
 
-vi.mock('../src/api', () => ({api: {getCase: vi.fn(), claim: vi.fn(), confirmAll: vi.fn(), confirmIdentity: vi.fn(), patchItem: vi.fn(), createCase: vi.fn(), validateFhir: vi.fn(), fhirDownload: vi.fn(), approve: vi.fn(), transfer: vi.fn(), searchIcd: vi.fn()}}));
+vi.mock('../src/api', () => ({api: {getCase: vi.fn(), claim: vi.fn(), confirmAll: vi.fn(), confirmIdentity: vi.fn(), patchItem: vi.fn(), createCase: vi.fn(), validateFhir: vi.fn(), fhirDownload: vi.fn(), approve: vi.fn(), transfer: vi.fn(), send: vi.fn(), searchIcd: vi.fn()}}));
 vi.mock('../src/SourcePreview', () => ({SourcePreview: () => <div>Source preview</div>}));
 
 let number = 0;
@@ -26,6 +27,7 @@ function mount(c: Case, screenName: 'overview' | 'editor' | 'summary' = 'overvie
   const router = createMemoryRouter([{element: <Outlet context={context}/>, children: [
     {path: '/capture/:caseId/overview', element: screenName === 'editor' ? <p>Review destination</p> : <Overview/>},
     {path: '/capture/:caseId/items/:itemId', element: <ItemEditor/>},
+    {path: '/capture/:caseId/done', element: <Done/>},
     {path: '/capture/:caseId/summary', element: <Summary/>},
   ]}], {initialEntries: [screenName === 'editor' ? editor : `/capture/${c.id}/${screenName}`]});
   render(<RouterProvider router={router}/>);
@@ -162,8 +164,49 @@ it('shows only the clinical lists and one review checkbox before a single send a
   await userEvent.click(screen.getByRole('checkbox',{name:'I have reviewed all items'}));
   expect(send).toBeEnabled();
   vi.mocked(api.approve).mockResolvedValue({...c,status:'approved'});
-  vi.mocked(api.transfer).mockRejectedValue(new Error('FHIR validation errors block transfer.'));
+  vi.mocked(api.send).mockRejectedValue(new Error('FHIR validation errors block transfer.'));
   await userEvent.click(send);
-  expect(api.approve).toHaveBeenCalledWith(c.id);expect(api.transfer).toHaveBeenCalledWith(c.id);
+  expect(api.send).toHaveBeenCalledWith(c.id);
   expect(await screen.findByText('FHIR validation errors block transfer.')).toBeInTheDocument();
+});
+
+it('opens the clinical summary immediately after the send request is accepted',async()=>{
+  const c=makeCase();c.items=c.items.map(i=>({...i,review_status:i.flags.some(f=>f.startsWith('block:'))?'rejected':'confirmed'})) as Item[];
+  const pending={...c,status:'approved' as const,transfer_state:'sending' as const,document_date:'2026-10-30'};
+  vi.mocked(api.send).mockResolvedValue(pending);
+  const router=mount(c,'summary');
+  await screen.findByRole('button',{name:'Approve and send to KIS'});
+  vi.mocked(api.getCase).mockResolvedValue(pending);
+  await userEvent.click(screen.getByRole('checkbox',{name:'I have reviewed all items'}));
+  await userEvent.click(screen.getByRole('button',{name:'Approve and send to KIS'}));
+  expect(await screen.findByRole('heading',{name:'Sending to KIS'})).toBeInTheDocument();
+  expect(router.state.location.pathname).toBe(`/capture/${c.id}/done`);
+  expect(screen.getByText('2026-10-30')).toBeInTheDocument();
+  expect(screen.queryByText('Transfer ID')).not.toBeInTheDocument();
+  expect(api.validateFhir).not.toHaveBeenCalled();
+  expect(api.approve).not.toHaveBeenCalled();
+  router.dispose();
+});
+
+it('shows Stopped on the pre-send summary',async()=>{
+  const c=makeCase();c.items=c.items.map(i=>({...i,review_status:i.flags.some(f=>f.startsWith('block:'))?'rejected':'confirmed',...(i.id==='med-1'?{med_status:'stopped'}:{})})) as Item[];
+  mount(c,'summary');
+  expect(await screen.findByLabelText('Medication status: Stopped')).toHaveTextContent('Stopped');
+});
+
+it.each(['summary','overview'] as const)('opens the clinical summary for a transferred case from %s',async(entry)=>{
+  const c=makeCase();c.status='transferred';c.document_date='2026-10-30';
+  c.transfer_ack={transfer_id:'test-transfer',received_at:'2026-11-27T10:02:00Z',server_time:'2026-11-27T10:02:00Z',created:[],version:3,bundle_version:2};
+  c.items=c.items.filter(i=>!i.flags.some(f=>f.startsWith('block:'))).map(i=>({...i,review_status:'confirmed',...(i.id==='med-1'?{med_status:'stopped'}:{})})) as Item[];
+  const router=mount(c,entry);
+  expect(await screen.findByRole('heading',{name:'Transferred to KIS'})).toBeInTheDocument();
+  expect(screen.getByRole('heading',{name:'Diagnoses'})).toBeInTheDocument();
+  expect(screen.getByRole('heading',{name:'Medications'})).toBeInTheDocument();
+  expect(screen.getByLabelText('Medication status: Stopped')).toHaveTextContent('Stopped');
+  expect(screen.getByText('2026-10-30')).toBeInTheDocument();
+  expect(screen.queryByText('Transfer ID')).not.toBeInTheDocument();
+  expect(screen.queryByText('Created resources')).not.toBeInTheDocument();
+  expect(screen.queryByText(/Captured, reviewed and transferred in/)).not.toBeInTheDocument();
+  expect(router.state.location.pathname).toBe(`/capture/${c.id}/done`);
+  router.dispose();
 });

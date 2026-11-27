@@ -58,5 +58,6 @@ export const api = {
   confirmAll: (id: string, item_ids: string[]) => request<ConfirmAllResult>(`/cases/${encodeURIComponent(id)}/confirm-all`, {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({item_ids})}),
   crop: (id: string, itemId: string) => `/api/cases/${encodeURIComponent(id)}/items/${encodeURIComponent(itemId)}/crop`,
   approve: (id: string) => request<Case>(`/cases/${encodeURIComponent(id)}/approve`, post),
+  send: (id:string) => request<Case>(`/cases/${encodeURIComponent(id)}/send`, post),
   transfer: (id: string) => request<TransferAck>(`/cases/${encodeURIComponent(id)}/transfer`, post),
 };

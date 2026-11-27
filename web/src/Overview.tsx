@@ -32,6 +32,7 @@ function ReviewList({caseId}:{caseId:string}){
   }
   async function ok(item:Item){setBusy(true);setError('');try{setData(await api.patchItem(caseId,item.id,'confirmed'));}catch(e){setError((e as Error).message);}finally{setBusy(false);}}
   if(!data)return <section className="card"><h1>Review extracted information</h1><p role={error?'alert':'status'}>{error || 'Loading review...'}</p></section>;
+  if(data.status==='transferred')return <Navigate to={`/capture/${caseId}/done`} replace/>;
   if(data.status==='capturing')return <Navigate to={`/capture/${caseId}/pages`} replace/>;
   if(data.status==='processing')return <Navigate to={`/capture/${caseId}/processing`} replace/>;
   const editable=!claiming && (context.user?context.user.role==='physician' && data.status==='in_review' && data.reviewed_by?.username===context.user.username:data.status==='review');

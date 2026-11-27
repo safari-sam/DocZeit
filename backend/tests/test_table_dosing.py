@@ -66,3 +66,18 @@ def test_sdk_header_cells_remain_associated_with_original_rows():
     page=convert_result(result,1)
     assert page.lines[1].table_headers==['Name','Stärke','morgens','mittags','abends']
     assert [d.value for d in table_doses([page.lines[1]])]==['1','0','1']
+
+
+def test_abbreviated_german_headers_from_phone_scan():
+    line=table_line(headers=['Wirkstoff','Staerke','mo','mi','ab','nachts','Hinweis'])
+    assert [(d.when,d.value) for d in table_doses([line])]==[('MORN','1'),('NOON','0'),('EVE','0'),('NIGHT','0')]
+
+
+def test_document_date_requires_explicit_label_and_is_not_birth_date():
+    from app.pipeline.document_date import document_date
+    line=table_line()
+    line.text='Herr Test, geb. 02.07.1946 - Entlassungsbericht vom 30.10.2026 - Seite 2'
+    page=OcrPage(page_no=1,width=1,height=1,unit='inch',lines=[line])
+    assert document_date([page])=='2026-10-30'
+    line.text='geb. 02.07.1946'
+    assert document_date([page]) is None

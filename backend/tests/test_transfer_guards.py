@@ -28,15 +28,42 @@ def approved(monkeypatch):
     fhir_service.forget_source(case_id)
 
 
-@pytest.mark.parametrize('complete,errors', [(True,1),(False,0)])
-def test_invalid_or_unavailable_validator_blocks_send(monkeypatch, approved, complete, errors):
-    sent = []
-    monkeypatch.setattr(fhir_service,'validate',lambda _: {'errors':{'count':errors},'complete':complete})
-    monkeypatch.setattr(fhir_service,'send',lambda bundle:sent.append(bundle))
-    response = client.post(f'/cases/{approved}/transfer')
-    assert response.status_code == 409
-    assert cases[approved].status == 'approved' and not sent
+def test_send_skips_optional_validator(monkeypatch, approved):
+    def unexpected(_): raise AssertionError('Automatic compatibility validation was removed')
+    monkeypatch.setattr(fhir_service,'validate',unexpected)
+    monkeypatch.setattr(fhir_service,'send',lambda _: {'server_time':datetime.now(timezone.utc),'created':[]})
+    response=client.post(f'/cases/{approved}/transfer')
+    assert response.status_code==200
+    assert cases[approved].status=='transferred'
+
+
+def test_background_send_returns_before_completion_and_retry_keeps_source(monkeypatch, approved):
+    from threading import Event
+    import time
+    entered,release=Event(),Event()
+    calls=[]
+    def delayed(_):
+        calls.append(1);entered.set();release.wait(5)
+        raise PipelineError('Unavailable')
+    monkeypatch.setattr(fhir_service,'send',delayed)
+    try:
+        response=client.post(f'/cases/{approved}/send')
+        assert response.status_code==202 and response.json()['transfer_state']=='sending'
+        assert entered.wait(2)
+        assert client.post(f'/cases/{approved}/send').status_code==202
+        assert len(calls)==1
+    finally: release.set()
+    for _ in range(100):
+        if cases[approved].transfer_state=='failed':break
+        time.sleep(.01)
+    assert cases[approved].transfer_state=='failed' and cases[approved].transfer_ack is None
     assert uploads[approved].exists() and cases[approved].pages
+    monkeypatch.setattr(fhir_service,'send',lambda _: {'server_time':datetime.now(timezone.utc),'created':[]})
+    assert client.post(f'/cases/{approved}/send').status_code==202
+    for _ in range(100):
+        if cases[approved].status=='transferred':break
+        time.sleep(.01)
+    assert cases[approved].status=='transferred' and cases[approved].transfer_state is None
 
 
 def test_kis_failure_retains_approved_case_and_source(monkeypatch, approved):

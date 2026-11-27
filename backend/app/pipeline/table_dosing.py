@@ -2,12 +2,12 @@
 import re
 from ..models import TableDose
 
-HEADERS={'morgens':'MORN','morgen':'MORN','morning':'MORN','mittags':'NOON','mittag':'NOON','noon':'NOON','abends':'EVE','abend':'EVE','evening':'EVE','nachts':'NIGHT','nacht':'NIGHT','zur nacht':'NIGHT','night':'NIGHT'}
+HEADERS={'mo':'MORN','mi':'NOON','ab':'EVE','morgens':'MORN','morgen':'MORN','morning':'MORN','mittags':'NOON','mittag':'NOON','noon':'NOON','abends':'EVE','abend':'EVE','evening':'EVE','nachts':'NIGHT','nacht':'NIGHT','zur nacht':'NIGHT','night':'NIGHT'}
 NUMBER=re.compile(r'(?:\d+(?:[.,]\d+)?|[½¼¾]|\d+/[1-9]\d*)')
 
 
 def intake(header):
-    return HEADERS.get(' '.join(header.casefold().split()).rstrip(':'))
+    return HEADERS.get(' '.join(header.casefold().split()).rstrip(':.'))
 
 
 def table_doses(lines, quote=None):
