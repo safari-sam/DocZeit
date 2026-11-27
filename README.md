@@ -1,3 +1,144 @@
+# Clinical Capture
+
+A hackathon prototype for scanning clinical documents, reviewing extracted diagnoses and medications, and sending them to a simulated hospital workstation backed by HAPI FHIR R4. The interface is English; clinical source text stays in its original language.
+
+## Install and run locally
+
+### Prerequisites
+
+- Git.
+- Docker Desktop (Windows/macOS) or Docker Engine with the Docker Compose plugin (Linux). Start Docker before running the commands below. On Windows, use Linux containers.
+- Internet access for the initial image/profile downloads and Azure services.
+- For real document extraction: an Azure Document Intelligence resource and an Azure OpenAI/Foundry deployment named `gpt-4.1`, or your equivalent deployment name. An offline sample mode is available below.
+
+Docker installs the Python, Node.js and Java dependencies inside the containers; you do not need to install them on your computer to run the app.
+
+### 1. Clone the repository
+
+```sh
+git clone https://github.com/hackathon-white-fish-26/challenge-03c-tum-healthcare-GlobalGeeks.git
+cd challenge-03c-tum-healthcare-GlobalGeeks
+```
+
+### 2. Configure the environment
+
+Copy the template once. In Windows PowerShell:
+
+```powershell
+Copy-Item .env.example .env
+```
+
+On macOS/Linux:
+
+```sh
+cp .env.example .env
+```
+
+Open `.env` in your editor and fill in these settings for real extraction:
+
+```dotenv
+AZURE_DOCINTEL_ENDPOINT=https://<resource-name>.cognitiveservices.azure.com/
+AZURE_DOCINTEL_KEY=<your-ocr-key>
+AZURE_OPENAI_ENDPOINT=https://<your-foundry-resource-host>/
+AZURE_OPENAI_KEY=<your-llm-key>
+AZURE_OPENAI_DEPLOYMENT=gpt-4.1
+AZURE_OPENAI_API_VERSION=
+DEMO_FALLBACK=false
+FHIR_BASE_URL=http://fhir:8080/fhir
+```
+
+Use the resource root for `AZURE_OPENAI_ENDPOINT`; the app appends `openai/v1/`. Leave `AZURE_OPENAI_API_VERSION` empty for the Foundry v1 endpoint. Document Intelligence and the LLM may share a resource key when your Azure setup supports it. Keep `.env` private; it is ignored by Git. See [Azure configuration](#azure-configuration) for the complete settings.
+
+**Without Azure:** set `DEMO_FALLBACK=true` in `.env` and leave the Azure fields blank. This loads fictional sample items instead of reading your uploaded document, and the UI labels the fallback. It is useful for trying the interface, not testing extraction accuracy. The Azure smoke test still requires real credentials.
+
+### 3. Start the app
+
+From the repository root:
+
+```sh
+docker compose up --build -d
+docker compose ps
+```
+
+Allow several minutes on the first run for image downloads, FHIR profile setup and HAPI startup. Six fictional patients are seeded automatically once HAPI is ready.
+
+| Service | Local address |
+| --- | --- |
+| Scanner and login | http://localhost:5173/login |
+| Mock KIS workstation | http://localhost:5173/workstation |
+| Backend API documentation | http://localhost:8000/docs |
+| HAPI FHIR R4 server | http://localhost:8080/fhir |
+
+The browser uses relative `/api` requests through the web server. HAPI is accessed by the backend. Keep the default `FHIR_BASE_URL` when using Compose: `fhir` is the container service name, not your host computer's localhost.
+
+### 4. Sign in and try the workflow
+
+| Account | PIN | Role |
+| --- | --- | --- |
+| `dr.demo` | `2222` | Physician: capture, review, send and mock KIS |
+| `dr.second` | `3333` | Second physician for review-lock testing |
+| `mfa.demo` | `1111` | Medical assistant: capture and submit for physician review |
+
+For the shortest demo, sign in as `dr.demo`, choose **Scan new document**, select **Erika Mustermann**, and confirm the patient. Upload `fixtures/letters/letter_clean.pdf` or capture pages. Choose **Add page** to continue the same case, then **Process** when all pages have uploaded. Check diagnoses first, then medications using **OK**, **Edit**, **Source** or each section's **Confirm all**. On the summary, check **I have reviewed all items** and choose **Approve and send**.
+
+Sending continues in the background while the next page shows the clinical summary. It displays **Transferred to KIS** only after acknowledgment. Stopped medications are marked **Stopped**. Open the workstation in another tab, sign in as a physician, select the same patient and expect the import on the next five-second refresh. The workstation reads its chart from HAPI, independently of capture memory.
+
+If no patient fits your document, use **New patient**. If the document identity differs from the selected record, review the warning and choose the correct patient or explicitly continue with the stored patient record; document demographics do not overwrite it.
+
+For phone capture through a single HTTPS tunnel, follow [Demo on a phone](#demo-on-a-phone). Use the tunnel URL rather than `localhost` on the phone.
+
+### 5. Check, update and stop
+
+Check Azure connectivity (uses the fictional fixture and prints status only):
+
+```sh
+docker compose exec -T backend python /workspace/scripts/check_azure.py
+```
+
+View service status or startup logs:
+
+```sh
+docker compose ps
+docker compose logs --tail=100 backend fhir web
+```
+
+After pulling code changes, rebuild with `docker compose up --build -d`, then reload the browser. Stop the stack with:
+
+```sh
+docker compose down
+```
+
+Capture cases, sessions and background jobs are in memory; restarting/recreating the backend clears them. HAPI has no persistent database volume configured in this demo: do not rely on received records surviving container removal/recreation. `docker compose down` removes service containers. Source files are deleted from capture storage after a successful transfer, while the received source PDF remains part of the HAPI record for the lifetime of that server data.
+
+### Troubleshooting
+
+- **Docker connection error:** start Docker Desktop/Engine, then retry `docker compose ps`.
+- **Port already in use:** free ports 5173, 8000 and 8080 before starting the stack. The documented phone flow expects web port 5173.
+- **Empty patient list just after startup:** wait for HAPI to finish starting, then refresh. Check the backend and FHIR startup logs if it stays empty.
+- **Extraction fails:** check `.env` endpoints, keys and deployment name with the Azure smoke test. Recreate the backend after configuration changes using `docker compose up -d --force-recreate backend`.
+- **Old screen on the phone:** reload, or close the tab and reopen the current forwarded HTTPS URL. Forward only port 5173.
+- **Signed out after restart:** sign in again; sessions are held in backend memory.
+- **Sending fails:** the summary offers **Retry sending** and retains the reviewed case and source pages while that backend remains running.
+
+### Run automated checks (optional)
+
+With the images built, run the backend tests and frontend tests/build inside Docker:
+
+```sh
+docker compose exec -T backend python -m pytest /workspace/backend/tests -q
+docker compose exec -T web npm test
+docker compose exec -T web npm run build
+```
+
+For live end-to-end acceptance with real Azure, the stack running and Python 3.11+ installed on your computer:
+
+```sh
+python -m pip install -r backend/requirements.txt
+python scripts/check_multiuser.py
+```
+
+This writes fictional demo imports into HAPI and checks real extraction, roles, review ownership, background sending and the receiving workstation. Physical camera and phone layout checks remain manual.
+
 ## Current phone flow
 
 Approve and send queues an in-process background transfer with `POST /cases/{id}/send` (202) and opens the clinical summary immediately. The page polls sending status, offers retry on failure, and shows Transferred to KIS only after acknowledgment. The summary lists diagnoses and medications, scan time and an explicitly labelled document/discharge-summary date (or Not stated). The document date does not imply individual onset or prescription dates. Background work survives page navigation but is not durable across a backend restart. Failed transfers retain source pages.
@@ -6,9 +147,6 @@ Automatic ICD suggestion generation and pre-transfer compatibility validation ar
 
 Medication tables support explicit mo/mi/ab/nachts headings as well as full German/English intake headings. Ambiguous or unlabelled values are not inferred; original quotes stay unchanged.
 
-# Clinical Capture
-
-Hackathon prototype: authenticate a medical assistant or physician, select a fictional patient, capture a medical letter, extract medications and diagnoses, and review source-grounded results. Azure OCR/extraction, catalogue-bound ICD suggestions, role-enforced review, official ISiK validation and transaction transfer into the local HAPI FHIR mock KIS are implemented.
 
 ## Multi-user scanner workflow
 
@@ -22,7 +160,7 @@ Medical assistants see read-only extraction and **Submit for physician review**.
 
 **My drafts** resumes each case at its current step. **Recent transfers** includes cases the user created or approved. Case changes record the actual acting user in the audit log; FHIR Provenance identifies the capture user as `enterer` and the approving physician as `verifier`. The receiving workstation resolves and displays both from HAPI. Capture cases, review leases and sessions are in memory in this prototype; restarting the backend clears them, while received FHIR records remain in the HAPI service.
 
-With the stack running, `python scripts/check_multiuser.py` runs the complete fictional-data acceptance workflow through `/api`: all six patients and search modes, encounter checks, independent MFA/two-physician sessions, real Azure extraction, the Max/Erika mismatch, role refusals, queue/ownership, official FHIR validation, idempotent transfer, source PDF, both provenance agents, audit and transfer lists. It prints only statuses, IDs and counts. It writes demo records to HAPI and does not replace the physical phone-camera/HTTPS walkthrough.
+With the stack running, `python scripts/check_multiuser.py` runs the complete fictional-data acceptance workflow through `/api`: all six patients and search modes, encounter checks, independent MFA/two-physician sessions, real Azure extraction, the Max/Erika mismatch, role refusals, queue/ownership, background sending, idempotent transfer, source PDF, both provenance agents, audit and transfer lists. It prints only statuses, IDs and counts. It writes demo records to HAPI and does not replace the physical phone-camera/HTTPS walkthrough.
 
 ## Terminology and FHIR transfer
 
@@ -121,7 +259,7 @@ It reads `.env` without overriding existing environment settings, sends one nonc
 1. Start the stack with `docker compose up --build`.
 2. In VS Code, open the **Ports** view, forward port **5173**, and choose visibility that lets your phone access the tunnel (sign in on the phone if needed). Alternatively run `ngrok http 5173` after configuring ngrok.
 3. Open the generated **HTTPS URL** on the phone, visit `/login`, and sign in as `mfa.demo` (PIN `1111`). Forward only port 5173; both UI and API use that single tunnel. Do not forward 8000 or 8080.
-4. Choose **Scan new document**, search `Mustermann`, select **Erika Mustermann** (verify the birth date and case number), and confirm the patient. Capture or upload `letter_clean.pdf`, then select **Process**. Review the read-only extraction preview and choose **Submit for physician review**. On a laptop, sign in as `dr.demo` (PIN `2222`), open the review queue, review, approve and transfer the case. The workstation shows the capture enterer and approval verifier. Selecting Max Mustermann for Erika's letter must show an identity mismatch block.
+4. Choose **Scan new document**, search `Mustermann`, select **Erika Mustermann** (verify the birth date and case number), and confirm the patient. Capture or upload `letter_clean.pdf`, then select **Process**. Review the read-only extraction preview and choose **Submit for physician review**. On a laptop, sign in as `dr.demo` (PIN `2222`), open the review queue, review, approve and transfer the case. The workstation shows the capture enterer and approval verifier. Selecting Max Mustermann for Erika's letter shows a mismatch warning requiring physician acknowledgment before continuing with the stored patient record.
 
 Use fictional documents for the demo. Uploaded documents go to Azure Document Intelligence; only locally masked OCR lines go to Azure OpenAI. Stop the tunnel when finished.
 
@@ -134,7 +272,7 @@ Use fictional documents for the demo. Uploaded documents go to Azure Document In
 - Images honor EXIF orientation, resize to a maximum 2500 px long edge, and export JPEG at quality 0.85. PDFs pass through unchanged. Tune the 600 px Laplacian-variance blur and mean-brightness checks in `web/src/imageProcessing.ts` (`IMAGE_CONFIG`). Warnings offer **Retake** and **Keep anyway**; these are heuristics, not guarantees of readability.
 - JPEG, PNG and PDF uploads have a 15 MB limit and MIME/signature checks. Unsupported phone image formats stay visible as failed rows. A PDF initially occupies one upload row; multi-page PDFs expand into individually numbered case pages before OCR.
 - `/capture/:caseId/processing`: starts the background pipeline and polls `/api/cases/{id}/processing` for actual reading/extracting/checking/done/error state. There are no simulated progress timers. Errors keep the uploaded pages, return the case to `capturing`, and offer retry.
-- `/capture/:caseId/overview`: medical assistants see a read-only extraction preview with source quotes, flags and identity result, then submit for physician review. Physicians claim a case before review; a case claimed by another physician is read-only. Physician review cards retain source order, exact quotes, source crops, field states, flags and review decisions. Confirm-all actions unlock only after their section has been seen and identity is resolved. Blocked items require an individual decision. Source quotes remain exactly as supplied by OCR, including German wording.
+- `/capture/:caseId/overview`: medical assistants see a read-only extraction preview with source quotes, flags and identity result, then submit for physician review. Physicians claim a case before review; a case claimed by another physician is read-only. Physician review cards retain source order, exact quotes, source crops, field states, flags and review decisions. Each section has an inline Confirm all action, available once identity is resolved. Blocked items require an individual decision. Source quotes remain exactly as supplied by OCR, including German wording.
 - `/queue`, `/drafts`, `/transfers`: physician review queue, the signed-in user's unfinished cases and their transferred cases/receipts.
 
 Browser images and preview URLs remain in memory; no localStorage, sessionStorage or IndexedDB is used. Object URLs are revoked on deletion, replacement and unmount. Uploaded pages can be restored from the backend after reload; failed/unsent local files cannot. Use one capture tab per case.
@@ -164,7 +302,7 @@ Review shows compact diagnoses first, then medications on the same scroll. Each 
 
 Tapping a crop opens a full-page modal with the PatientBanner, a normalized bbox highlight, close/Escape controls, pinch zoom, drag pan and explicit zoom buttons. PDF pages are rasterized to PNG at about 150 dpi before OCR; photos retain their original file. OCR polygons keep their source units internally, while item `source.bbox` is always `[left,top,right,bottom]` normalized to 0..1 using OCR page dimensions. Crop/overlay coordinates therefore work for both PDF inches and photo pixels. Missing boxes use the full page preview and are labelled accordingly. Derived raster files are removed with the page or on transfer; image/crop responses use `Cache-Control: no-store`.
 
-`/capture/:caseId/summary` lists diagnoses followed by medications, a required ?I have reviewed all items? checkbox and one Approve and send button. Sending continues in the background; failures stay visible without losing the case. `/capture/:caseId/done` shows sending status and the clinical summary with scan and document dates.
+`/capture/:caseId/summary` lists diagnoses followed by medications, a required "I have reviewed all items" checkbox and one Approve and send button. Sending continues in the background; failures stay visible without losing the case. `/capture/:caseId/done` shows sending status and the clinical summary with scan and document dates.
 
 ## API and review
 
@@ -214,4 +352,4 @@ To regenerate the files in your checkout, run `python scripts/make_test_letters.
 
 Automated tests mock both Azure clients and cover masking, exact grounding/whitespace, handwritten/low-confidence sources, marker mappings, dosing schedules, PDF expansion, explicit fallback, safe errors original capture/review APIs, bulk-review exclusions, identity confirmation, audited editor resolution, rejection/approval gates, PDF rasterization, normalized crop geometry and source immutability. Frontend DOM tests cover compact diagnosis-first review, independent bulk confirmation, individual OK actions, multiple-page upload and failed-upload blocking, on-demand source display, missing/mismatched identity, source text display, editor Save, Not stated, unsaved-change navigation/rejection, ICD selection and validation/review gates. Earlier regression assertions were updated only where Step 4 explicitly changes behavior (normalized boxes, rasterized PDFs, explicit editor resolution, identity confirmation and rejected-item approval). Existing fixture-based tests opt into fallback in their test setup only; deployment defaults remain real extraction.
 
-Live acceptance: upload `letter_clean.pdf` through the app. Expect five medications and three diagnoses with grounded quotes, diagnosis certainty G/V/Z, new/stopped statuses, catalogue-bound ICD suggestions (or No code when none fits), and an as-needed warning. Upload `letter_wrong_patient.pdf` in another case and expect identity mismatch. Test native camera capture through the phone HTTPS tunnel separately.
+Live acceptance: upload `letter_clean.pdf` through the app. Expect five medications and three diagnoses with grounded quotes, diagnosis certainty G/V/Z, new/stopped statuses, printed ICD codes when present (automatic suggestions are disabled), and an as-needed warning. Upload `letter_wrong_patient.pdf` in another case and expect identity mismatch. Test native camera capture through the phone HTTPS tunnel separately.
