@@ -1,0 +1,36 @@
+services:
+  fhir:
+    image: hapiproject/hapi:latest
+    ports:
+      - "8080:8080"
+    environment:
+      hapi.fhir.fhir_version: R4
+  backend:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    ports:
+      - "8000:8000"
+    environment:
+      FHIR_BASE_URL: ${FHIR_BASE_URL:-http://fhir:8080/fhir}
+      AZURE_DOCINTEL_ENDPOINT: ${AZURE_DOCINTEL_ENDPOINT:-}
+      AZURE_DOCINTEL_KEY: ${AZURE_DOCINTEL_KEY:-}
+      AZURE_OPENAI_ENDPOINT: ${AZURE_OPENAI_ENDPOINT:-}
+      AZURE_OPENAI_KEY: ${AZURE_OPENAI_KEY:-}
+      AZURE_OPENAI_DEPLOYMENT: ${AZURE_OPENAI_DEPLOYMENT:-gpt-4.1}
+      AZURE_OPENAI_API_VERSION: ${AZURE_OPENAI_API_VERSION:-}
+      DEMO_FALLBACK: ${DEMO_FALLBACK:-false}
+      ICD10GM_DATA_DIR: /workspace/data/icd10gm
+    volumes:
+      - fhir_packages:/root/.fhir/packages
+      - ./data/icd10gm:/workspace/data/icd10gm:ro
+    depends_on:
+      - fhir
+  web:
+    build: ./web
+    ports:
+      - "5173:5173"
+    depends_on:
+      - backend
+volumes:
+  fhir_packages:

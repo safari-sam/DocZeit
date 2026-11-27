@@ -1,0 +1,11 @@
+.env
+node_modules/
+dist/
+__pycache__/
+.pytest_cache/
+.venv/
+*.tsbuildinfo
+tmp/
+data/fhir/
+data/icd10gm/*
+!data/icd10gm/README.md

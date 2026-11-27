@@ -1,0 +1,668 @@
+{
+  "stage": 6,
+  "resources": {
+    "http://hl7.org/fhir/StructureDefinition/Binary": {
+      "package": "hl7.fhir.r4.core#4.0.1",
+      "filename": "StructureDefinition-Binary.json",
+      "sha256": "1477f640daa478d910930669049bb96187ef362798cb52e1d00d07bce02cc13b",
+      "version": "4.0.1",
+      "baseDefinition": "http://hl7.org/fhir/StructureDefinition/Resource",
+      "required_elements": [
+        {
+          "id": "Binary.contentType",
+          "min": 1
+        }
+      ]
+    },
+    "http://hl7.org/fhir/StructureDefinition/data-absent-reason": {
+      "package": "hl7.fhir.r4.core#4.0.1",
+      "filename": "StructureDefinition-data-absent-reason.json",
+      "sha256": "1be2f1cb7e03fe966cf2ff4a2d1575c823823701bd670a49472797d9675246df",
+      "version": "4.0.1",
+      "baseDefinition": "http://hl7.org/fhir/StructureDefinition/Extension",
+      "required_elements": [
+        {
+          "id": "Extension.value[x]",
+          "min": 1
+        }
+      ]
+    },
+    "http://hl7.org/fhir/StructureDefinition/DocumentReference": {
+      "package": "hl7.fhir.r4.core#4.0.1",
+      "filename": "StructureDefinition-DocumentReference.json",
+      "sha256": "9b671e99cce7c7c7cdb09395a66bcf524565fc5823cb718fe0679633c69113cc",
+      "version": "4.0.1",
+      "baseDefinition": "http://hl7.org/fhir/StructureDefinition/DomainResource",
+      "required_elements": [
+        {
+          "id": "DocumentReference.status",
+          "min": 1
+        },
+        {
+          "id": "DocumentReference.relatesTo.code",
+          "min": 1
+        },
+        {
+          "id": "DocumentReference.relatesTo.target",
+          "min": 1
+        },
+        {
+          "id": "DocumentReference.content",
+          "min": 1
+        },
+        {
+          "id": "DocumentReference.content.attachment",
+          "min": 1
+        }
+      ]
+    },
+    "http://hl7.org/fhir/StructureDefinition/Provenance": {
+      "package": "hl7.fhir.r4.core#4.0.1",
+      "filename": "StructureDefinition-Provenance.json",
+      "sha256": "1c2c7fde07ee9c35aadd70d001f9f8c932b71aa3551edbc904fe8a168905e497",
+      "version": "4.0.1",
+      "baseDefinition": "http://hl7.org/fhir/StructureDefinition/DomainResource",
+      "required_elements": [
+        {
+          "id": "Provenance.target",
+          "min": 1
+        },
+        {
+          "id": "Provenance.recorded",
+          "min": 1
+        },
+        {
+          "id": "Provenance.agent",
+          "min": 1
+        },
+        {
+          "id": "Provenance.agent.who",
+          "min": 1
+        },
+        {
+          "id": "Provenance.entity.role",
+          "min": 1
+        },
+        {
+          "id": "Provenance.entity.what",
+          "min": 1
+        }
+      ]
+    },
+    "https://gematik.de/fhir/isik/StructureDefinition/ISiKDiagnose": {
+      "package": "de.gematik.isik#6.0.0",
+      "filename": "StructureDefinition-ISiKDiagnose.json",
+      "sha256": "79f87300ddd11dd86fe3daf2828f0624ab7b0d17fb0ed74cdbf2ddf606b9ec32",
+      "version": "6.0.0",
+      "baseDefinition": "http://hl7.org/fhir/StructureDefinition/Condition",
+      "required_elements": [
+        {
+          "id": "Condition.code",
+          "min": 1
+        },
+        {
+          "id": "Condition.code.coding:Orphanet.system",
+          "min": 1
+        },
+        {
+          "id": "Condition.code.coding:Orphanet.code",
+          "min": 1
+        },
+        {
+          "id": "Condition.subject.reference",
+          "min": 1
+        },
+        {
+          "id": "Condition.encounter.reference",
+          "min": 1
+        },
+        {
+          "id": "Condition.recordedDate",
+          "min": 1
+        }
+      ]
+    },
+    "https://gematik.de/fhir/isik/StructureDefinition/ISiKKontaktGesundheitseinrichtung": {
+      "package": "de.gematik.isik#6.0.0",
+      "filename": "StructureDefinition-ISiKKontaktGesundheitseinrichtung.json",
+      "sha256": "7017a4e32a99e52d8b8e22762665d97904a2998188e861caae0d8a71c3ed2848",
+      "version": "6.0.0",
+      "baseDefinition": "http://hl7.org/fhir/StructureDefinition/Encounter",
+      "required_elements": [
+        {
+          "id": "Encounter.identifier",
+          "min": 1
+        },
+        {
+          "id": "Encounter.identifier:Aufnahmenummer.type",
+          "min": 1
+        },
+        {
+          "id": "Encounter.identifier:Aufnahmenummer.type.coding",
+          "min": 1
+        },
+        {
+          "id": "Encounter.identifier:Aufnahmenummer.type.coding:vn-type",
+          "min": 1
+        },
+        {
+          "id": "Encounter.identifier:Aufnahmenummer.type.coding:vn-type.system",
+          "min": 1
+        },
+        {
+          "id": "Encounter.identifier:Aufnahmenummer.type.coding:vn-type.code",
+          "min": 1
+        },
+        {
+          "id": "Encounter.type",
+          "min": 1
+        },
+        {
+          "id": "Encounter.type:Kontaktebene",
+          "min": 1
+        },
+        {
+          "id": "Encounter.type:Kontaktebene.coding.system",
+          "min": 1
+        },
+        {
+          "id": "Encounter.type:Kontaktebene.coding.code",
+          "min": 1
+        },
+        {
+          "id": "Encounter.type:KontaktArt.coding.system",
+          "min": 1
+        },
+        {
+          "id": "Encounter.type:KontaktArt.coding.code",
+          "min": 1
+        },
+        {
+          "id": "Encounter.serviceType.coding",
+          "min": 1
+        },
+        {
+          "id": "Encounter.subject",
+          "min": 1
+        },
+        {
+          "id": "Encounter.subject.reference",
+          "min": 1
+        },
+        {
+          "id": "Encounter.diagnosis.condition.reference",
+          "min": 1
+        },
+        {
+          "id": "Encounter.diagnosis.use",
+          "min": 1
+        },
+        {
+          "id": "Encounter.diagnosis.use.coding",
+          "min": 1
+        },
+        {
+          "id": "Encounter.diagnosis.use.coding:Diagnosetyp",
+          "min": 1
+        },
+        {
+          "id": "Encounter.account.identifier",
+          "min": 1
+        },
+        {
+          "id": "Encounter.account.identifier.system",
+          "min": 1
+        },
+        {
+          "id": "Encounter.account.identifier.value",
+          "min": 1
+        },
+        {
+          "id": "Encounter.location:Zimmer.location.identifier",
+          "min": 1
+        },
+        {
+          "id": "Encounter.location:Zimmer.location.identifier.value",
+          "min": 1
+        },
+        {
+          "id": "Encounter.location:Zimmer.location.display",
+          "min": 1
+        },
+        {
+          "id": "Encounter.location:Zimmer.status",
+          "min": 1
+        },
+        {
+          "id": "Encounter.location:Zimmer.physicalType",
+          "min": 1
+        },
+        {
+          "id": "Encounter.location:Zimmer.physicalType.coding.system",
+          "min": 1
+        },
+        {
+          "id": "Encounter.location:Zimmer.physicalType.coding.code",
+          "min": 1
+        },
+        {
+          "id": "Encounter.location:Bettenstellplatz.location.identifier",
+          "min": 1
+        },
+        {
+          "id": "Encounter.location:Bettenstellplatz.location.identifier.value",
+          "min": 1
+        },
+        {
+          "id": "Encounter.location:Bettenstellplatz.location.display",
+          "min": 1
+        },
+        {
+          "id": "Encounter.location:Bettenstellplatz.status",
+          "min": 1
+        },
+        {
+          "id": "Encounter.location:Bettenstellplatz.physicalType",
+          "min": 1
+        },
+        {
+          "id": "Encounter.location:Bettenstellplatz.physicalType.coding.system",
+          "min": 1
+        },
+        {
+          "id": "Encounter.location:Bettenstellplatz.physicalType.coding.code",
+          "min": 1
+        },
+        {
+          "id": "Encounter.location:Station.location.identifier",
+          "min": 1
+        },
+        {
+          "id": "Encounter.location:Station.location.identifier.value",
+          "min": 1
+        },
+        {
+          "id": "Encounter.location:Station.location.display",
+          "min": 1
+        },
+        {
+          "id": "Encounter.location:Station.status",
+          "min": 1
+        },
+        {
+          "id": "Encounter.location:Station.physicalType",
+          "min": 1
+        },
+        {
+          "id": "Encounter.location:Station.physicalType.coding.system",
+          "min": 1
+        },
+        {
+          "id": "Encounter.location:Station.physicalType.coding.code",
+          "min": 1
+        },
+        {
+          "id": "Encounter.serviceProvider.identifier",
+          "min": 1
+        },
+        {
+          "id": "Encounter.serviceProvider.display",
+          "min": 1
+        }
+      ]
+    },
+    "https://gematik.de/fhir/isik/StructureDefinition/ISiKMedikament": {
+      "package": "de.gematik.isik#6.0.0",
+      "filename": "StructureDefinition-ISiKMedikament.json",
+      "sha256": "e80f20f672d10404b007bf2d596fe37047922fb3733dddae5101e1d608ee6bf2",
+      "version": "6.0.0",
+      "baseDefinition": "http://hl7.org/fhir/StructureDefinition/Medication",
+      "required_elements": [
+        {
+          "id": "Medication.status",
+          "min": 1
+        },
+        {
+          "id": "Medication.manufacturer.display",
+          "min": 1
+        },
+        {
+          "id": "Medication.amount.numerator",
+          "min": 1
+        },
+        {
+          "id": "Medication.amount.denominator",
+          "min": 1
+        },
+        {
+          "id": "Medication.ingredient.item[x]:itemReference.reference",
+          "min": 1
+        },
+        {
+          "id": "Medication.ingredient.strength.numerator",
+          "min": 1
+        },
+        {
+          "id": "Medication.ingredient.strength.denominator",
+          "min": 1
+        }
+      ]
+    },
+    "https://gematik.de/fhir/isik/StructureDefinition/ISiKMedikationsInformation": {
+      "package": "de.gematik.isik#6.0.0",
+      "filename": "StructureDefinition-ISiKMedikationsInformation.json",
+      "sha256": "358de4c60fc2516eaff287d5c412cc7c80ba780930bf422ab600bf5b64394333",
+      "version": "6.0.0",
+      "baseDefinition": "http://hl7.org/fhir/StructureDefinition/MedicationStatement",
+      "required_elements": [
+        {
+          "id": "MedicationStatement.medication[x]:medicationReference.reference",
+          "min": 1
+        },
+        {
+          "id": "MedicationStatement.subject.reference",
+          "min": 1
+        },
+        {
+          "id": "MedicationStatement.context.reference",
+          "min": 1
+        },
+        {
+          "id": "MedicationStatement.effective[x]",
+          "min": 1
+        },
+        {
+          "id": "MedicationStatement.reasonCode.coding.system",
+          "min": 1
+        },
+        {
+          "id": "MedicationStatement.reasonCode.coding.code",
+          "min": 1
+        },
+        {
+          "id": "MedicationStatement.reasonReference.reference",
+          "min": 1
+        },
+        {
+          "id": "MedicationStatement.dosage.timing.repeat.bounds[x]:boundsDuration.value",
+          "min": 1
+        },
+        {
+          "id": "MedicationStatement.dosage.timing.repeat.bounds[x]:boundsDuration.system",
+          "min": 1
+        },
+        {
+          "id": "MedicationStatement.dosage.timing.repeat.bounds[x]:boundsDuration.code",
+          "min": 1
+        },
+        {
+          "id": "MedicationStatement.dosage.timing.repeat.bounds[x]:boundsRange.low.value",
+          "min": 1
+        },
+        {
+          "id": "MedicationStatement.dosage.timing.repeat.bounds[x]:boundsRange.low.system",
+          "min": 1
+        },
+        {
+          "id": "MedicationStatement.dosage.timing.repeat.bounds[x]:boundsRange.low.code",
+          "min": 1
+        },
+        {
+          "id": "MedicationStatement.dosage.timing.repeat.bounds[x]:boundsRange.high.value",
+          "min": 1
+        },
+        {
+          "id": "MedicationStatement.dosage.timing.repeat.bounds[x]:boundsRange.high.system",
+          "min": 1
+        },
+        {
+          "id": "MedicationStatement.dosage.timing.repeat.bounds[x]:boundsRange.high.code",
+          "min": 1
+        },
+        {
+          "id": "MedicationStatement.dosage.doseAndRate.rate[x]:rateRatio.numerator",
+          "min": 1
+        },
+        {
+          "id": "MedicationStatement.dosage.doseAndRate.rate[x]:rateRatio.denominator",
+          "min": 1
+        },
+        {
+          "id": "MedicationStatement.dosage.maxDosePerPeriod.numerator",
+          "min": 1
+        },
+        {
+          "id": "MedicationStatement.dosage.maxDosePerPeriod.denominator",
+          "min": 1
+        }
+      ]
+    },
+    "https://gematik.de/fhir/isik/StructureDefinition/ISiKPatient": {
+      "package": "de.gematik.isik#6.0.0",
+      "filename": "StructureDefinition-ISiKPatient.json",
+      "sha256": "c8988d7943db5d250a805919bc2ad01cdfb8095091713bc485df974cb0088a5d",
+      "version": "6.0.0",
+      "baseDefinition": "http://hl7.org/fhir/StructureDefinition/Patient",
+      "required_elements": [
+        {
+          "id": "Patient.identifier",
+          "min": 1
+        },
+        {
+          "id": "Patient.identifier:VersichertenId.type",
+          "min": 1
+        },
+        {
+          "id": "Patient.identifier:Patientennummer",
+          "min": 1
+        },
+        {
+          "id": "Patient.identifier:Versichertennummer_PKV.type",
+          "min": 1
+        },
+        {
+          "id": "Patient.name",
+          "min": 1
+        },
+        {
+          "id": "Patient.name:Name",
+          "min": 1
+        },
+        {
+          "id": "Patient.name:Name.use",
+          "min": 1
+        },
+        {
+          "id": "Patient.name:Name.family",
+          "min": 1
+        },
+        {
+          "id": "Patient.name:Name.given",
+          "min": 1
+        },
+        {
+          "id": "Patient.name:Geburtsname.use",
+          "min": 1
+        },
+        {
+          "id": "Patient.name:Geburtsname.family",
+          "min": 1
+        },
+        {
+          "id": "Patient.telecom.system",
+          "min": 1
+        },
+        {
+          "id": "Patient.telecom.value",
+          "min": 1
+        },
+        {
+          "id": "Patient.gender",
+          "min": 1
+        },
+        {
+          "id": "Patient.birthDate",
+          "min": 1
+        },
+        {
+          "id": "Patient.address:Strassenanschrift.type",
+          "min": 1
+        },
+        {
+          "id": "Patient.address:Strassenanschrift.line",
+          "min": 1
+        },
+        {
+          "id": "Patient.address:Strassenanschrift.city",
+          "min": 1
+        },
+        {
+          "id": "Patient.address:Strassenanschrift.postalCode",
+          "min": 1
+        },
+        {
+          "id": "Patient.address:Strassenanschrift.country",
+          "min": 1
+        },
+        {
+          "id": "Patient.address:Postfach.type",
+          "min": 1
+        },
+        {
+          "id": "Patient.address:Postfach.line",
+          "min": 1
+        },
+        {
+          "id": "Patient.address:Postfach.city",
+          "min": 1
+        },
+        {
+          "id": "Patient.address:Postfach.postalCode",
+          "min": 1
+        },
+        {
+          "id": "Patient.address:Postfach.country",
+          "min": 1
+        }
+      ]
+    },
+    "https://gematik.de/fhir/isik/StructureDefinition/ISiKPersonImGesundheitsberuf": {
+      "package": "de.gematik.isik#6.0.0",
+      "filename": "StructureDefinition-ISiKPersonImGesundheitsberuf.json",
+      "sha256": "3335e99a803ba55287e65efedb6b9f66a9ead026150a948ec76b66066b89a358",
+      "version": "6.0.0",
+      "baseDefinition": "http://hl7.org/fhir/StructureDefinition/Practitioner",
+      "required_elements": [
+        {
+          "id": "Practitioner.identifier",
+          "min": 1
+        },
+        {
+          "id": "Practitioner.identifier:Arztnummer.type",
+          "min": 1
+        },
+        {
+          "id": "Practitioner.identifier:EFN.type",
+          "min": 1
+        },
+        {
+          "id": "Practitioner.identifier:TelematikId.type",
+          "min": 1
+        },
+        {
+          "id": "Practitioner.identifier:Mitarbeiterkennzeichen.type",
+          "min": 1
+        },
+        {
+          "id": "Practitioner.name",
+          "min": 1
+        },
+        {
+          "id": "Practitioner.name:Name",
+          "min": 1
+        },
+        {
+          "id": "Practitioner.name:Name.use",
+          "min": 1
+        },
+        {
+          "id": "Practitioner.name:Name.family",
+          "min": 1
+        },
+        {
+          "id": "Practitioner.name:Name.given",
+          "min": 1
+        },
+        {
+          "id": "Practitioner.name:Geburtsname.use",
+          "min": 1
+        },
+        {
+          "id": "Practitioner.name:Geburtsname.family",
+          "min": 1
+        },
+        {
+          "id": "Practitioner.telecom.system",
+          "min": 1
+        },
+        {
+          "id": "Practitioner.telecom.value",
+          "min": 1
+        },
+        {
+          "id": "Practitioner.address:Strassenanschrift.type",
+          "min": 1
+        },
+        {
+          "id": "Practitioner.address:Strassenanschrift.line",
+          "min": 1
+        },
+        {
+          "id": "Practitioner.address:Strassenanschrift.city",
+          "min": 1
+        },
+        {
+          "id": "Practitioner.address:Strassenanschrift.postalCode",
+          "min": 1
+        },
+        {
+          "id": "Practitioner.address:Strassenanschrift.country",
+          "min": 1
+        },
+        {
+          "id": "Practitioner.address:Postfach.type",
+          "min": 1
+        },
+        {
+          "id": "Practitioner.address:Postfach.line",
+          "min": 1
+        },
+        {
+          "id": "Practitioner.address:Postfach.city",
+          "min": 1
+        },
+        {
+          "id": "Practitioner.address:Postfach.postalCode",
+          "min": 1
+        },
+        {
+          "id": "Practitioner.address:Postfach.country",
+          "min": 1
+        }
+      ]
+    },
+    "http://fhir.de/StructureDefinition/icd-10-gm-diagnosesicherheit": {
+      "package": "de.basisprofil.r4#1.6.0",
+      "filename": "StructureDefinition-icd-10-gm-diagnosesicherheit.json",
+      "sha256": "d0ddb884282509181968ce68f0b3fa27d48e5633a6c621b2a7ef25d5ec6dece1",
+      "version": "1.6.0",
+      "baseDefinition": "http://hl7.org/fhir/StructureDefinition/Extension",
+      "required_elements": [
+        {
+          "id": "Extension.value[x]",
+          "min": 1
+        }
+      ]
+    }
+  }
+}

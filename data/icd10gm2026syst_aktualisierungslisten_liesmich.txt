@@ -1,0 +1,61 @@
+ICD-10-GM, Systematisches Verzeichnis 
+Internationale statistische Klassifikation der Krankheiten und verwandter Gesundheitsprobleme, 10. Revision
+- German Modification -
+
+Herausgegeben vom Bundesinstitut für Arzneimittel und Medizinprodukte (BfArM), 
+im Auftrag des Bundesministeriums für Gesundheit (BMG)
+unter Beteiligung der Arbeitsgruppe ICD des Kuratoriums für Fragen der Kodiersysteme im Gesundheitswesen (KKG)
+
+xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+
+LIESMICHDATEI
+
+ICD-10-GM Version 2026 (OID 1.2.276.0.76.5.554) 
+Systematisches Verzeichnis 
+Aktualisierungslisten
+
+Stand der Klassifikation: 12.09.2025
+
+Das Standdatum entspricht dem Stand der Klassifikationsdateien bei der Erstveröffentlichung einer neuen Jahresversion. 
+Werden die Dateien nach der Erstveröffentlichung unterjährig aufgrund von Fehlerkorrekturen oder nachträglichen Ergänzungen geändert und neu publiziert, wird zusätzlich das Aktualisierungsdatum angegeben.
+
+xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+
+INHALT DES ZIP-FILES  icd10gm2026syst-alisten.zip:
+
+  - icd10gm2026syst_aktualisierungslisten_liesmich.txt
+
+  - downloadbedingungen-2025.pdf
+
+  - Ordner KLASSIFIKATIONSDATEIEN
+    icd10gm2026syst_aktualisierungsliste_20250912.pdf
+    icd10gm2026syst_differenzliste_20250912.pdf
+
+xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+
+HINWEISE ZUR REFERENZFASSUNG
+
+Die ICD-10-GM wird in verschiedenen Fassungen und Formaten veröffentlicht.
+
+Verbindliche Referenzfassung einer Klassifikation ist jeweils das aktuell gültige Systematische Verzeichnis als PDF.
+Bei Unstimmigkeiten zwischen dem Systematischen Verzeichnis und dem Alphabetischen Verzeichnis ist das Systematische Verzeichnis maßgeblich.
+Bei Unstimmigkeiten zwischen den verschiedenen technischen Formaten des Systematischen bzw. des Alphabetischen Verzeichnisses ist die maßgebliche Referenzfassung jeweils das PDF.
+
+Bitte beachten Sie:
+Im Falle unterjähriger Fehlerkorrekturen und Aktualisierungen informieren wir per Corrigenda, die Sie klassifikationsspezifisch unter Downloads finden.
+
+xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+
+HINWEISE ZU DEN AKTUALISIERUNGSLISTEN
+
+Das ZIP-File enthält für diese Endfassung zwei Listen, die Aktualisierungsliste und die Differenzliste.
+Die Aktualisierungsliste enthält Änderungen der jeweiligen Version der ICD-10-GM gegenüber der Vorgängerversion.
+Die Differenzliste enthält diejenigen Änderungen, die sich in der Endfassung der ICD-10-GM gegenüber der Vorabfassung ergeben haben. 
+
+Einfügungen sind rot und unterstrichen dargestellt, Löschungen blau und durchgestrichen.
+
+Die dargestellten Änderungen beziehen sich vor allem auf inhaltliche, aber auch auf ausgewählte redaktionelle Modifikationen der Klassifikation. Beide Listen haben keinen abschließenden Charakter, da z. B. orthografische Korrekturen nicht in jedem Fall enthalten sind und auch bei aller Sorgfalt Abweichungen gegenüber der amtlichen Ausgabe nicht ausgeschlossen werden können. Eine Gewähr für Vollständigkeit kann daher nicht übernommen werden.
+ 
+Verbindliche Referenzfassung ist jeweils die vollständige amtliche Endfassung der ICD-10-GM in der aktuellen Version als PDF.
+
+

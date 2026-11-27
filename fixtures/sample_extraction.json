@@ -1,0 +1,195 @@
+[
+  {
+    "id": "med-1",
+    "type": "medication",
+    "source": {
+      "page": 1,
+      "quote": "Ramipril 5 mg 1-0-0"
+    },
+    "name": {
+      "value": "Ramipril",
+      "state": "stated"
+    },
+    "strength": {
+      "value": "5 mg",
+      "state": "stated"
+    },
+    "dose_form": {
+      "value": "Tablette",
+      "state": "stated"
+    },
+    "schema": {
+      "value": "1-0-0",
+      "state": "stated"
+    },
+    "units_per_intake": {
+      "value": null,
+      "state": "not_stated"
+    },
+    "route": {
+      "value": "oral",
+      "state": "stated"
+    },
+    "med_status": "unchanged",
+    "confidence": 0.97,
+    "grounded": true,
+    "flags": [],
+    "review_status": "pending"
+  },
+  {
+    "id": "med-2",
+    "type": "medication",
+    "source": {
+      "page": 1,
+      "quote": "Metformin 500 mg 1-0-1"
+    },
+    "name": {
+      "value": "Metformin",
+      "state": "stated"
+    },
+    "strength": {
+      "value": "500 mg",
+      "state": "stated"
+    },
+    "dose_form": {
+      "value": "Tablette",
+      "state": "stated"
+    },
+    "schema": {
+      "value": "1-0-1",
+      "state": "stated"
+    },
+    "units_per_intake": {
+      "value": null,
+      "state": "not_stated"
+    },
+    "route": {
+      "value": "oral",
+      "state": "stated"
+    },
+    "med_status": "new",
+    "confidence": 0.97,
+    "grounded": true,
+    "flags": [],
+    "review_status": "pending"
+  },
+  {
+    "id": "med-3",
+    "type": "medication",
+    "source": {
+      "page": 1,
+      "quote": "Atorvastatin 20 mg 0-0-1"
+    },
+    "name": {
+      "value": "Atorvastatin",
+      "state": "stated"
+    },
+    "strength": {
+      "value": "20 mg",
+      "state": "stated"
+    },
+    "dose_form": {
+      "value": null,
+      "state": "not_stated"
+    },
+    "schema": {
+      "value": "0-0-1",
+      "state": "stated"
+    },
+    "units_per_intake": {
+      "value": null,
+      "state": "not_stated"
+    },
+    "route": {
+      "value": null,
+      "state": "not_stated"
+    },
+    "med_status": "unknown",
+    "confidence": 0.97,
+    "grounded": true,
+    "flags": [],
+    "review_status": "pending"
+  },
+  {
+    "id": "med-4",
+    "type": "medication",
+    "source": {
+      "page": 1,
+      "quote": "Ramipr?l 5/50? mg"
+    },
+    "name": {
+      "value": null,
+      "state": "unreadable"
+    },
+    "strength": {
+      "value": null,
+      "state": "unreadable"
+    },
+    "dose_form": {
+      "value": null,
+      "state": "not_stated"
+    },
+    "schema": {
+      "value": null,
+      "state": "unreadable"
+    },
+    "units_per_intake": {
+      "value": null,
+      "state": "not_stated"
+    },
+    "route": {
+      "value": null,
+      "state": "not_stated"
+    },
+    "med_status": "unknown",
+    "confidence": 0.35,
+    "grounded": false,
+    "flags": [
+      "handwritten",
+      "block:unresolved"
+    ],
+    "review_status": "pending"
+  },
+  {
+    "id": "dx-1",
+    "type": "diagnosis",
+    "source": {
+      "page": 1,
+      "quote": "Arterielle Hypertonie"
+    },
+    "text": {
+      "value": "Arterielle Hypertonie",
+      "state": "stated"
+    },
+    "certainty": "G",
+    "icd10gm_suggestion": {
+      "code": "I10.90",
+      "display": "Arterielle Hypertonie"
+    },
+    "confidence": 0.96,
+    "grounded": true,
+    "flags": [],
+    "review_status": "pending"
+  },
+  {
+    "id": "dx-2",
+    "type": "diagnosis",
+    "source": {
+      "page": 1,
+      "quote": "V.a. Diabetes mellitus Typ 2"
+    },
+    "text": {
+      "value": "V.a. Diabetes mellitus Typ 2",
+      "state": "stated"
+    },
+    "certainty": "V",
+    "icd10gm_suggestion": {
+      "code": "E11.90",
+      "display": "V.a. Diabetes mellitus Typ 2"
+    },
+    "confidence": 0.96,
+    "grounded": true,
+    "flags": [],
+    "review_status": "pending"
+  }
+]

@@ -1,0 +1,340 @@
+{
+  "catalogue_version": "2026",
+  "demo_subset": true,
+  "source": [
+    "https://klassifikationen.bfarm.de/icd-10-gm/kode-suche/htmlgm2026/block-i10-i15.htm",
+    "https://klassifikationen.bfarm.de/icd-10-gm/kode-suche/htmlgm2026/block-e10-e14.htm",
+    "https://klassifikationen.bfarm.de/icd-10-gm/kode-suche/htmlgm2026/block-k35-k38.htm",
+    "https://klassifikationen.bfarm.de/icd-10-gm/kode-suche/htmlgm2026/block-j09-j18.htm",
+    "https://klassifikationen.bfarm.de/icd-10-gm/kode-suche/htmlgm2026/block-i30-i52.htm",
+    "https://klassifikationen.bfarm.de/icd-10-gm/kode-suche/htmlgm2026/block-n17-n19.htm",
+    "https://klassifikationen.bfarm.de/icd-10-gm/kode-suche/htmlgm2026/block-e70-e90.htm",
+    "https://klassifikationen.bfarm.de/icd-10-gm/kode-suche/htmlgm2026/block-k20-k31.htm",
+    "https://klassifikationen.bfarm.de/icd-10-gm/kode-suche/htmlgm2026/block-e00-e07.htm",
+    "https://klassifikationen.bfarm.de/icd-10-gm/kode-suche/htmlgm2026/block-z80-z99.htm",
+    "https://klassifikationen.bfarm.de/icd-10-gm/kode-suche/htmlgm2026/block-j40-j47.htm",
+    "https://klassifikationen.bfarm.de/icd-10-gm/kode-suche/htmlgm2026/block-r50-r69.htm"
+  ],
+  "codes": [
+    {
+      "code": "I10.90",
+      "display": "Essentielle Hypertonie, nicht näher bezeichnet: Ohne Angabe einer hypertensiven Krise",
+      "terminal": true
+    },
+    {
+      "code": "E11.90",
+      "display": "Diabetes mellitus, Typ 2: Ohne Komplikationen: Nicht als entgleist bezeichnet",
+      "terminal": true
+    },
+    {
+      "code": "K35.8",
+      "display": "Akute Appendizitis, nicht näher bezeichnet",
+      "terminal": true
+    },
+    {
+      "code": "J18.9",
+      "display": "Pneumonie, nicht näher bezeichnet",
+      "terminal": true
+    },
+    {
+      "code": "I48.9",
+      "display": "Vorhofflimmern und Vorhofflattern, nicht näher bezeichnet",
+      "terminal": true
+    },
+    {
+      "code": "N18.3",
+      "display": "Chronische Nierenkrankheit, Stadium 3",
+      "terminal": true
+    },
+    {
+      "code": "E78.0",
+      "display": "Reine Hypercholesterinämie",
+      "terminal": true
+    },
+    {
+      "code": "K21.0",
+      "display": "Gastroösophageale Refluxkrankheit mit Ösophagitis",
+      "terminal": true
+    },
+    {
+      "code": "E03.9",
+      "display": "Hypothyreose, nicht näher bezeichnet",
+      "terminal": true
+    },
+    {
+      "code": "E06.3",
+      "display": "Autoimmunthyreoiditis",
+      "terminal": true
+    },
+    {
+      "code": "E78.2",
+      "display": "Gemischte Hyperlipidämie",
+      "terminal": true
+    },
+    {
+      "code": "E78.5",
+      "display": "Hyperlipidämie, nicht näher bezeichnet",
+      "terminal": true
+    },
+    {
+      "code": "E87.1",
+      "display": "Hypoosmolalität und Hyponatriämie",
+      "terminal": true
+    },
+    {
+      "code": "E87.6",
+      "display": "Hypokaliämie",
+      "terminal": true
+    },
+    {
+      "code": "I48.0",
+      "display": "Vorhofflimmern, paroxysmal",
+      "terminal": true
+    },
+    {
+      "code": "I48.1",
+      "display": "Vorhofflimmern, persistierend",
+      "terminal": true
+    },
+    {
+      "code": "I48.2",
+      "display": "Vorhofflimmern, permanent",
+      "terminal": true
+    },
+    {
+      "code": "I50.9",
+      "display": "Herzinsuffizienz, nicht näher bezeichnet",
+      "terminal": true
+    },
+    {
+      "code": "J44.9",
+      "display": "Chronische obstruktive Lungenkrankheit, nicht näher bezeichnet",
+      "terminal": true
+    },
+    {
+      "code": "J45.9",
+      "display": "Asthma bronchiale, nicht näher bezeichnet",
+      "terminal": true
+    },
+    {
+      "code": "J18.0",
+      "display": "Bronchopneumonie, nicht näher bezeichnet",
+      "terminal": true
+    },
+    {
+      "code": "N18.1",
+      "display": "Chronische Nierenkrankheit, Stadium 1",
+      "terminal": true
+    },
+    {
+      "code": "N18.2",
+      "display": "Chronische Nierenkrankheit, Stadium 2",
+      "terminal": true
+    },
+    {
+      "code": "N18.4",
+      "display": "Chronische Nierenkrankheit, Stadium 4",
+      "terminal": true
+    },
+    {
+      "code": "N18.5",
+      "display": "Chronische Nierenkrankheit, Stadium 5",
+      "terminal": true
+    },
+    {
+      "code": "N18.9",
+      "display": "Chronische Nierenkrankheit, nicht näher bezeichnet",
+      "terminal": true
+    },
+    {
+      "code": "N19",
+      "display": "Nicht näher bezeichnete Niereninsuffizienz",
+      "terminal": true
+    },
+    {
+      "code": "K21.9",
+      "display": "Gastroösophageale Refluxkrankheit ohne Ösophagitis",
+      "terminal": true
+    },
+    {
+      "code": "K29.7",
+      "display": "Gastritis, nicht näher bezeichnet",
+      "terminal": true
+    },
+    {
+      "code": "K30",
+      "display": "Funktionelle Dyspepsie",
+      "terminal": true
+    },
+    {
+      "code": "Z90.4",
+      "display": "Verlust anderer Teile des Verdauungstraktes",
+      "terminal": true
+    },
+    {
+      "code": "Z86.7",
+      "display": "Krankheiten des Kreislaufsystems in der Eigenanamnese",
+      "terminal": true
+    },
+    {
+      "code": "Z87.1",
+      "display": "Krankheiten des Verdauungssystems in der Eigenanamnese",
+      "terminal": true
+    },
+    {
+      "code": "Z88.0",
+      "display": "Allergie gegenüber Penicillin in der Eigenanamnese",
+      "terminal": true
+    },
+    {
+      "code": "R50.9",
+      "display": "Fieber, nicht näher bezeichnet",
+      "terminal": true
+    },
+    {
+      "code": "R52.9",
+      "display": "Schmerz, nicht näher bezeichnet",
+      "terminal": true
+    },
+    {
+      "code": "R53",
+      "display": "Malaise und Fatigue",
+      "terminal": false
+    },
+    {
+      "code": "R55",
+      "display": "Synkope und Kollaps",
+      "terminal": true
+    },
+    {
+      "code": "I10",
+      "display": "Essentielle (primäre) Hypertonie",
+      "terminal": false
+    },
+    {
+      "code": "I10.0",
+      "display": "Benigne essentielle Hypertonie",
+      "terminal": true
+    },
+    {
+      "code": "I10.1",
+      "display": "Maligne essentielle Hypertonie",
+      "terminal": true
+    },
+    {
+      "code": "I10.9",
+      "display": "Essentielle Hypertonie, nicht näher bezeichnet",
+      "terminal": false
+    },
+    {
+      "code": "I11",
+      "display": "Hypertensive Herzkrankheit",
+      "terminal": false
+    },
+    {
+      "code": "I11.0",
+      "display": "Hypertensive Herzkrankheit mit (kongestiver) Herzinsuffizienz",
+      "terminal": true
+    },
+    {
+      "code": "I11.9",
+      "display": "Hypertensive Herzkrankheit ohne (kongestive) Herzinsuffizienz",
+      "terminal": true
+    },
+    {
+      "code": "I12",
+      "display": "Hypertensive Nierenkrankheit",
+      "terminal": false
+    },
+    {
+      "code": "I12.0",
+      "display": "Hypertensive Nierenkrankheit mit Niereninsuffizienz",
+      "terminal": true
+    },
+    {
+      "code": "I12.9",
+      "display": "Hypertensive Nierenkrankheit ohne Niereninsuffizienz",
+      "terminal": true
+    },
+    {
+      "code": "I13",
+      "display": "Hypertensive Herz- und Nierenkrankheit",
+      "terminal": false
+    },
+    {
+      "code": "I13.0",
+      "display": "Hypertensive Herz- und Nierenkrankheit mit (kongestiver) Herzinsuffizienz",
+      "terminal": true
+    },
+    {
+      "code": "I13.1",
+      "display": "Hypertensive Herz- und Nierenkrankheit mit Niereninsuffizienz",
+      "terminal": true
+    },
+    {
+      "code": "I13.2",
+      "display": "Hypertensive Herz- und Nierenkrankheit mit (kongestiver) Herzinsuffizienz und Niereninsuffizienz",
+      "terminal": true
+    },
+    {
+      "code": "I13.9",
+      "display": "Hypertensive Herz- und Nierenkrankheit, nicht näher bezeichnet",
+      "terminal": true
+    },
+    {
+      "code": "I15",
+      "display": "Sekundäre Hypertonie",
+      "terminal": false
+    },
+    {
+      "code": "I15.0",
+      "display": "Renovaskuläre Hypertonie",
+      "terminal": true
+    },
+    {
+      "code": "I15.1",
+      "display": "Hypertonie als Folge von sonstigen Nierenkrankheiten",
+      "terminal": true
+    },
+    {
+      "code": "I15.2",
+      "display": "Hypertonie als Folge von endokrinen Krankheiten",
+      "terminal": true
+    },
+    {
+      "code": "I15.8",
+      "display": "Sonstige sekundäre Hypertonie",
+      "terminal": true
+    },
+    {
+      "code": "I15.9",
+      "display": "Sekundäre Hypertonie, nicht näher bezeichnet",
+      "terminal": true
+    },
+    {
+      "code": "E10",
+      "display": "Diabetes mellitus, Typ 1",
+      "terminal": true
+    },
+    {
+      "code": "E11",
+      "display": "Diabetes mellitus, Typ 2",
+      "terminal": false
+    },
+    {
+      "code": "E12",
+      "display": "Diabetes mellitus in Verbindung mit Fehl- oder Mangelernährung [Malnutrition]",
+      "terminal": true
+    },
+    {
+      "code": "E13",
+      "display": "Sonstiger näher bezeichneter Diabetes mellitus",
+      "terminal": true
+    },
+    {
+      "code": "E14",
+      "display": "Nicht näher bezeichneter Diabetes mellitus",
+      "terminal": true
+    }
+  ]
+}

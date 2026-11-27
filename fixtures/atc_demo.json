@@ -1,0 +1,11 @@
+{
+  "Ramipril": "C09AA05", "Metformin": "A10BA02", "Atorvastatin": "C10AA05",
+  "Pantoprazol": "A02BC02", "Ibuprofen": "M01AE01", "Amlodipin": "C08CA01",
+  "Bisoprolol": "C07AB07", "Metoprolol": "C07AB02", "Candesartan": "C09CA06",
+  "Valsartan": "C09CA03", "Losartan": "C09CA01", "Enalapril": "C09AA02",
+  "Lisinopril": "C09AA03", "Torasemid": "C03CA04", "Furosemid": "C03CA01",
+  "Hydrochlorothiazid": "C03AA03", "Spironolacton": "C03DA01", "Simvastatin": "C10AA01",
+  "Rosuvastatin": "C10AA07", "Omeprazol": "A02BC01", "Paracetamol": "N02BE01",
+  "Diclofenac": "M01AB05", "Apixaban": "B01AF02", "Rivaroxaban": "B01AF01",
+  "Levothyroxin-Natrium": "H03AA01"
+}

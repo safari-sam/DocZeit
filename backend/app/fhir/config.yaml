@@ -1,0 +1,42 @@
+adapter: isik_r4
+fhir_version: 4.0.1
+stage: 6
+# ISiK stage 6 combines Basis, Medikation, AMTS and the other modules in one package.
+packages:
+  basismodul: {id: de.gematik.isik, version: 6.0.0}
+  medikation: {id: de.gematik.isik, version: 6.0.0}
+  basisprofil: {id: de.basisprofil.r4, version: 1.6.0}
+profiles:
+  Patient: https://gematik.de/fhir/isik/StructureDefinition/ISiKPatient
+  Practitioner: https://gematik.de/fhir/isik/StructureDefinition/ISiKPersonImGesundheitsberuf
+  Encounter: https://gematik.de/fhir/isik/StructureDefinition/ISiKKontaktGesundheitseinrichtung
+  Condition: https://gematik.de/fhir/isik/StructureDefinition/ISiKDiagnose
+  Medication: https://gematik.de/fhir/isik/StructureDefinition/ISiKMedikament
+  MedicationStatement: https://gematik.de/fhir/isik/StructureDefinition/ISiKMedikationsInformation
+  DocumentReference: http://hl7.org/fhir/StructureDefinition/DocumentReference
+  Binary: http://hl7.org/fhir/StructureDefinition/Binary
+  Provenance: http://hl7.org/fhir/StructureDefinition/Provenance
+extensions:
+  diagnosis_certainty: http://fhir.de/StructureDefinition/icd-10-gm-diagnosesicherheit
+  data_absent_reason: http://hl7.org/fhir/StructureDefinition/data-absent-reason
+identifiers:
+  patient: https://fhir.example-hospital.de/sid/patientennummer
+  encounter: https://fhir.example-hospital.de/sid/fallnummer
+  practitioner: https://fhir.example-hospital.de/sid/mitarbeiter
+  item: https://fhir.example-hospital.de/sid/clinical-capture-item
+  bundle: https://fhir.example-hospital.de/sid/clinical-capture-bundle
+terminology:
+  icd_system: http://fhir.de/CodeSystem/bfarm/icd-10-gm
+  icd_version: '2026'
+  atc_system: http://fhir.de/CodeSystem/bfarm/atc
+  atc_version: '2026'
+  certainty_system: https://fhir.kbv.de/CodeSystem/KBV_CS_SFHIR_ICD_DIAGNOSESICHERHEIT
+fhir_base_url: http://fhir:8080/fhir
+validator:
+  version: 7.0.8
+  timeout_seconds: 120
+  jar: /workspace/data/fhir/validator_cli.jar
+  package_source: /workspace/data/fhir/packages
+  package_cache: /root/.fhir/packages
+  # Validation is local. ICD existence is checked separately against the local catalogue.
+  terminology_server: n/a
