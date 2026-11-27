@@ -15,3 +15,10 @@ def legacy_capture_account(request,monkeypatch):
     monkeypatch.setattr(patients,'selected_patient',lambda pid,eid:SelectedPatient(id=pid,encounter_id=eid,patient_number='pat-demo-1',name='Erika Mustermann',birthDate='1958-03-14',case_number='FALL-26-0001',ward='Internal Medicine A'))
     yield
     client.cookies.clear()
+
+
+@pytest.fixture(autouse=True)
+def isolate_delivery_storage(monkeypatch,tmp_path):
+    capture=tmp_path/'capture';capture.mkdir()
+    monkeypatch.setenv('CAPTURE_STORAGE_ROOT',str(capture))
+    monkeypatch.setenv('CAPTURE_OUTBOX_DIR',str(capture/'outbox'))

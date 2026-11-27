@@ -1,3 +1,5 @@
+import {SecondReaderNotice} from './SecondReader';
+import {HandwritingNotice} from './HandwritingNotice';
 import {useState} from 'react';
 import {Link, Navigate, useNavigate, useParams} from 'react-router';
 import {api} from './api';
@@ -28,7 +30,7 @@ export function MfaPreview() {
   if (data.status === 'processing') return <Navigate to={`/capture/${caseId}/processing`} replace/>;
   if (data.status === 'transferred') return <Navigate to={`/capture/${caseId}/done`} replace/>;
   return <section className="review-page">
-    <DemoFallbackBanner flags={data.flags}/>
+    <DemoFallbackBanner flags={data.flags}/><HandwritingNotice items={data.items}/><SecondReaderNotice data={data}/>
     <section className="card space-y-3"><p className="eyebrow">Read-only extraction preview</p><h1>Check the extracted information</h1><p>Review the items and source flags. Medical assistants cannot edit or confirm extracted information.</p><p><strong>Patient identity:</strong> {data.identity_check === 'match' ? 'Match' : data.identity_check === 'mismatch' ? 'Mismatch — physician review required' : data.identity_check === 'not_found' ? 'Not found' : 'Not checked'}</p>{data.identity_found_text && <blockquote className="source-quote">{data.identity_found_text}</blockquote>}</section>
     {(['diagnosis','medication'] as const).map(type=><section className="review-section" key={type}><div className="review-section-heading"><h2>{type==='diagnosis'?'Diagnoses':'Medications'}<span>{data.items.filter(i=>i.type===type).length}</span></h2></div><div className="review-group">{data.items.filter(i=>i.type===type).map(item=><ReviewRow key={item.id} item={item} data={data} readOnly/>)}</div></section>)}
     {data.flags.length > 0 && <section className="card"><h2 className="font-semibold">Case flags</h2><ul className="mt-2 list-disc pl-5">{data.flags.map(flag => <li key={flag}>{flagLabel(flag)}</li>)}</ul></section>}

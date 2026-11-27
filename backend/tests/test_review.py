@@ -123,7 +123,7 @@ def test_editor_save_resolves_manual_blocks_with_history_and_immutable_source():
     assert response.status_code == 200
     updated = response.json()['items'][3]
     assert updated['review_status'] == 'edited'
-    assert updated['flags'] == ['handwritten']
+    assert updated['flags'] == ['handwritten', 'warn:handwritten_reviewed']
     assert updated['source'] == source
     assert not updated['grounded']  # Manual review must not claim machine grounding.
     assert response.json()['version'] == before + 1
@@ -131,7 +131,7 @@ def test_editor_save_resolves_manual_blocks_with_history_and_immutable_source():
     assert history['name']['old_value']['state'] == 'unreadable'
     assert history['name']['new_value'] == {'value': 'Ramipril', 'state': 'stated'}
     assert history['flags']['old_value'] == item.flags
-    assert history['flags']['new_value'] == ['handwritten']
+    assert history['flags']['new_value'] == ['handwritten', 'warn:handwritten_reviewed']
     assert all(entry['by'] == 'prac-demo-1' and entry['at'] for entry in history.values())
 
 
@@ -214,3 +214,83 @@ def test_invalid_item_ids_and_unprinted_icd_code_rejected():
     assert client.post(f'/cases/{cid}/confirm-all', json={'item_ids': ['med-1', 'med-1']}).status_code == 422
     assert client.patch(f'/cases/{cid}/items/dx-1', json={'review_status': 'confirmed', 'editor_save': True, 'fields': {'icd10gm_suggestion': {'code': 'X99', 'display': 'invented'}}}).status_code == 422
     assert case.version == version
+
+
+def test_handwriting_requires_separate_audited_acknowledgment_and_preserves_source():
+    cid,case=reviewed_case()
+    item=case.items[0];item.flags=['handwritten','warn:handwritten_check_source']
+    source=item.source.model_dump()
+    quote=item.name.model_dump()
+    normal=client.post(f'/cases/{cid}/confirm-all',json={'item_ids':[item.id]}).json()
+    assert normal['skipped_item_ids']==[item.id] and item.review_status=='pending'
+    assert client.patch(f'/cases/{cid}/items/{item.id}',json={'review_status':'confirmed'}).status_code==409
+    response=client.post(f'/cases/{cid}/confirm-all',json={'item_ids':[item.id],'handwriting_reviewed':True})
+    assert response.status_code==200 and not response.json()['skipped_item_ids']
+    updated=case.items[0]
+    assert updated.review_status=='confirmed' and 'warn:handwritten_reviewed' in updated.flags
+    assert updated.source.model_dump()==source and updated.name.model_dump()==quote
+    assert updated.edit_history[-1].by=='prac-demo-1'
+    assert any(a['action']=='handwritten_items_confirmed' and a['item_ids']==[item.id] for a in case.audit_log)
+    version=case.version
+    client.post(f'/cases/{cid}/confirm-all',json={'item_ids':[item.id],'handwriting_reviewed':True})
+    assert case.version==version
+
+
+def test_unclear_handwriting_cannot_be_bulk_acknowledged_or_have_detection_removed():
+    cid,case=reviewed_case()
+    item=case.items[0];item.flags=['handwritten','block:handwritten_unclear']
+    source=item.source.model_dump()
+    response=client.post(f'/cases/{cid}/confirm-all',json={'item_ids':[item.id],'handwriting_reviewed':True})
+    assert response.json()['skipped_item_ids']==[item.id]
+    assert case.items[0].review_status=='pending'
+    assert client.patch(f'/cases/{cid}/items/{item.id}',json={'review_status':'confirmed','editor_save':True,'fields':{'flags':[]}}).status_code==409
+    response=client.patch(f'/cases/{cid}/items/{item.id}',json={'review_status':'confirmed','editor_save':True})
+    assert response.status_code==200
+    updated=case.items[0]
+    assert 'block:handwritten_unclear' not in updated.flags
+    assert 'handwritten' in updated.flags and 'warn:handwritten_reviewed' in updated.flags
+    assert updated.source.model_dump()==source
+
+
+def test_excluding_unclear_handwriting_retains_source_and_flags():
+    cid,case=reviewed_case()
+    item=case.items[0];item.flags=['handwritten','block:handwritten_unclear']
+    source=item.source.model_dump()
+    response=client.patch(f'/cases/{cid}/items/{item.id}',json={'review_status':'rejected'})
+    assert response.status_code==200
+    assert case.items[0].review_status=='rejected'
+    assert case.items[0].source.model_dump()==source
+    assert 'block:handwritten_unclear' in case.items[0].flags
+
+
+def test_late_reader_warning_reopens_confirmed_items_without_changing_values():
+    from app.main import apply_reader_report
+    from app.models import SecondReader,ReaderFinding
+    cid,case=reviewed_case();item=case.items[0]
+    item.review_status='confirmed';source=item.source.model_dump();name=item.name.model_dump()
+    report=SecondReader(status='complete',findings=[ReaderFinding(id='r1',item_id=item.id,page=1,kind='disagreement',field='strength',first='5 mg',second='50 mg')])
+    apply_reader_report(cid,report,case.created_by)
+    assert item.review_status=='pending' and item.name.model_dump()==name and item.source.model_dump()==source
+    assert item.edit_history[-1].by=='system:second_reader'
+    case.status='approved';item.review_status='confirmed'
+    apply_reader_report(cid,report,case.created_by)
+    assert case.second_reader.late and item.review_status=='confirmed'
+    case.status='transferred'
+    apply_reader_report(cid,report,case.created_by)
+    assert case.second_reader.late and not case.second_reader.findings
+
+
+def test_reader_results_from_an_older_processing_run_are_ignored(monkeypatch):
+    import app.main as main
+    from app.models import SecondReader
+    cid,case=reviewed_case();callbacks=[]
+    def pipeline(*args,finish_reader=None):
+        publish=args[-1]
+        publish(second_reader=SecondReader(status='checking'))
+        callbacks.append(finish_reader)
+    monkeypatch.setattr(main,'run_pipeline',pipeline)
+    main.process_background(cid,[],None,None,case.patient.model_dump(),case.created_by)
+    case.second_reader=SecondReader()  # A new process/reset replaces this marker.
+    version=case.version
+    callbacks[0](SecondReader(status='complete'))
+    assert case.second_reader.status=='disabled' and case.version==version

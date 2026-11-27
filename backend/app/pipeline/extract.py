@@ -28,7 +28,10 @@ Return section_headings found, also copied exactly. Return the required JSON sch
 
 def extract(pages, masker, settings):
     # This is the only path that sends clinical text to the LLM. Always mask here.
+    from time import perf_counter
+    mask_started=perf_counter()
     lines = "\n".join(f"[{line.id}] {masker.mask(line.text)}" for page in pages for line in page.lines)
+    masker.masking_ms=(perf_counter()-mask_started)*1000
     client = make_llm_client(settings)
     try:
         response = retry_once(lambda: client.chat.completions.create(

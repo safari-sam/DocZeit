@@ -1,12 +1,7 @@
-import json
 import os
 from pathlib import Path
 import shutil
-import subprocess
-import tempfile
-from threading import Lock
 
-VALIDATOR_LOCK = Lock()
 
 
 def report_error(message):
@@ -54,27 +49,14 @@ def parse_outcome(outcome):
 
 
 def validate_bundle(bundle, config):
-    jar = Path(os.getenv('FHIR_VALIDATOR_JAR', config['validator']['jar']))
-    if not jar.is_file(): return report_error('The official FHIR validator is not installed. Rebuild the backend image.')
-    if not VALIDATOR_LOCK.acquire(timeout=1): return report_error('The FHIR validator is busy. Retry the check shortly.')
+    """KIS-only RPC to a warm official engine. Never spawn a JVM in the capture/request path."""
+    import httpx,time
+    began=time.perf_counter()
     try:
-        prepare_cache(config)
-        with tempfile.TemporaryDirectory(prefix='clinical-fhir-validation-') as folder:
-            source, target = Path(folder) / 'approved-bundle.json', Path(folder) / 'outcome.json'
-            source.write_text(json.dumps(bundle, ensure_ascii=False), encoding='utf-8')
-            command = ['java', '-Xmx1800m', '-jar', str(jar), str(source), '-version', config['fhir_version'], '-tx', config['validator']['terminology_server'], '-output', str(target), '-locale', 'en']
-            for package in {f"{entry['id']}#{entry['version']}" for entry in config['packages'].values()}:
-                command.extend(['-ig', package])
-            # Capture all child output: the CLI may print clinical values while explaining failures.
-            result = subprocess.run(command, stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=min(120, config['validator']['timeout_seconds']), check=False)
-            if not target.exists(): return report_error('The official validator could not produce a report. Check its package cache and Java installation.')
-            parsed = parse_outcome(json.loads(target.read_text(encoding='utf-8-sig')))
-            if result.returncode not in {0, 1} or (result.returncode != 0 and parsed['errors']['count'] == 0):
-                return report_error('The official validator did not complete successfully. Retry after checking its configuration.')
-            return parsed
-    except subprocess.TimeoutExpired:
-        return report_error('The FHIR validation exceeded 120 seconds. Retry after the package cache has warmed.')
-    except Exception:
-        return report_error('The official FHIR validator failed. Check Java and the configured package versions.')
-    finally:
-        VALIDATOR_LOCK.release()
+        with httpx.Client(timeout=120,trust_env=False) as client:
+            response=client.post(os.getenv('FHIR_VALIDATOR_URL','http://validator:8101/validate'),json=bundle)
+            response.raise_for_status();report=response.json()
+        if not isinstance(report,dict) or not all(k in report for k in ('errors','warnings','information','complete')):raise ValueError()
+        report.setdefault('duration_ms',round((time.perf_counter()-began)*1000,2))
+        return report
+    except Exception:return report_error('The persistent official validator is unavailable. The intake remains open; retry after warm-up.')

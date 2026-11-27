@@ -13,18 +13,20 @@ export function useCase(caseId: string) {
     return () => {active = false;};
   }, [caseId]);
   useEffect(() => {
-    if (!data || !['awaiting_review', 'in_review'].includes(data.status)) return;
+    if(!data)return;
+    const interval=data.second_reader?.status==='checking' && data.transfer_state!=='sending'?2000:['awaiting_review','in_review'].includes(data.status)?20000:0;
+    if(!interval)return;
     let active = true;
     let timer: ReturnType<typeof setTimeout>;
     async function poll() {
       try {
         const latest = await api.getCase(caseId);
-        if (active) {setData(latest); setError('');}
+        if (active) {setData(current=>!current || latest.version>=current.version?latest:current); setError('');}
       } catch(e) {if (active) setError((e as Error).message);}
-      finally {if (active) timer = setTimeout(() => void poll(), 20000);}
+      finally {if (active) timer = setTimeout(() => void poll(), interval);}
     }
-    timer = setTimeout(() => void poll(), 20000);
+    timer = setTimeout(() => void poll(), interval);
     return () => {active = false; clearTimeout(timer);};
-  }, [caseId, data?.status]);
+  }, [caseId, data?.status, data?.second_reader?.status,data?.transfer_state]);
   return {data, setData, error, setError, reload};
 }

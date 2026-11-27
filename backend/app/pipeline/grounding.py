@@ -29,6 +29,8 @@ def ground(item, raw, pages):
     if item.type == "diagnosis" and item.icd10gm_suggestion and collapsed(item.icd10gm_suggestion.code) not in quote:
         item.flags.append("warn:value_not_in_quote:icd10gm_suggestion")
         item.icd10gm_suggestion = None
+        from ..models import ICDSelection
+        item.icd=ICDSelection()
     # Status and certainty markers also need source evidence before their mapped values are used.
     marker = raw.med_status_text if raw.type == "medication" else raw.certainty_text
     if marker is not None and collapsed(marker) not in quote:
@@ -36,7 +38,11 @@ def ground(item, raw, pages):
         if raw.type == "medication":
             item.med_status = "unknown"
     if any(line.handwritten for line in lines):
-        item.flags.extend(["handwritten", "block:handwritten_needs_manual_review"])
+        from .handwriting import HANDWRITING_CONFIG, unclear
+        item.flags.append('handwritten')
+        primary=item.name if item.type=='medication' else item.text
+        uncertain=unclear(item) or not primary.value or not item.grounded or any(line.handwritten and line.min_word_confidence < HANDWRITING_CONFIG['min_word_confidence'] for line in lines) or any(f.startswith('warn:value_not_in_quote:') for f in item.flags)
+        item.flags.append('block:handwritten_unclear' if uncertain else 'warn:handwritten_check_source')
     if any(line.min_word_confidence < 0.8 for line in lines):
         item.flags.append("warn:low_ocr_confidence")
     if referenced:

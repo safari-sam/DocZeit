@@ -46,7 +46,8 @@ def schema_units(value):
 def postprocess(raw, lines, index):
     # A single uncertain OCR word must not hide every extracted value in a printed row.
     # Low-confidence printed text is retained and flagged by grounding for physician review.
-    unreadable = any(line.handwritten for line in lines)
+    from .handwriting import HANDWRITING_CONFIG
+    unreadable = any(line.handwritten and line.min_word_confidence < HANDWRITING_CONFIG['min_word_confidence'] for line in lines)
 
     def field(value):
         return FieldValue(value=value, state="not_stated" if value is None else "unreadable" if unreadable else "stated")
@@ -64,4 +65,5 @@ def postprocess(raw, lines, index):
     certainty_value, flags = certainty(raw.certainty_text)
     common['flags'] = flags
     suggestion = ICDSuggestion(code=raw.icd_code_in_document, display=raw.text or raw.icd_code_in_document) if raw.icd_code_in_document else None
-    return DiagnosisItem(**common, text=field(raw.text), certainty=certainty_value, icd10gm_suggestion=suggestion)
+    from ..models import ICDSelection
+    return DiagnosisItem(**common, text=field(raw.text), certainty=certainty_value, icd10gm_suggestion=suggestion,icd=ICDSelection(code=raw.icd_code_in_document,display=raw.text,source='document') if raw.icd_code_in_document else ICDSelection())

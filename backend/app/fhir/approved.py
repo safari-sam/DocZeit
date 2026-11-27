@@ -15,6 +15,7 @@ class ApprovedCase:
     source_pdf: bytes
     page_count: int
     enterer: dict | None = None
+    confirmed_codes: dict | None = None
 
 
 def from_case(case, patient, practitioner, source_pdf):

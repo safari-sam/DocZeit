@@ -34,7 +34,10 @@ export function statedCode(item: Item, c: Case) {
 
 export function flagLabel(flag: string) {
   const labels: Record<string, string> = {
-    handwritten: 'Handwritten - check manually',
+    handwritten: 'Handwritten - check source',
+    'block:handwritten_unclear': 'Unclear handwriting - edit from the source or exclude this item',
+    'warn:handwritten_check_source': 'Handwritten - check source',
+    'warn:handwritten_reviewed': 'Handwritten source checked by a physician',
     'block:handwritten_needs_manual_review': 'Handwritten - editor Save or Reject required',
     'block:quote_not_found': 'Quote not found in source - check manually',
     'block:unresolved': 'Unclear source - editor Save or Reject required',
@@ -56,3 +59,6 @@ export function medicationSchedule(item: import('./types').MedicationItem) {
   if (item.table_dosage?.length) return item.table_dosage.map(d => `${({MORN:'Morning',NOON:'Noon',EVE:'Evening',NIGHT:'Night'})[d.when]} ${d.value}`).join(' / ');
   return 'Schedule not stated';
 }
+
+export const handwritten = (item:Item) => item.flags.includes('handwritten');
+export const unclearHandwriting = (item:Item) => handwritten(item) && (item.flags.includes('block:handwritten_unclear') || item.flags.includes('block:handwritten_needs_manual_review') || Object.values(item).some(v=>v && typeof v==='object' && 'state' in v && v.state==='unreadable'));

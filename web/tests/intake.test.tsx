@@ -1,0 +1,43 @@
+import {render,screen,within,waitFor} from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import {MemoryRouter,Routes,Route} from 'react-router';
+import {beforeEach,it,expect,vi} from 'vitest';
+import {IntakeWorklist,IntakeCoding} from '../src/Intake';
+import {workstationApi as api} from '../src/workstationApi';
+import type {CodingDetail} from '../src/workstationApi';
+import {reviewItems} from './fixtures';
+
+vi.mock('../src/workstationApi',()=>({workstationApi:{intake:vi.fn(),coding:vi.fn(),saveCodes:vi.fn(),codeSearch:vi.fn(),validateIntake:vi.fn(),finaliseIntake:vi.fn(),documentUrl:(id:string,page?:number)=>`/api/workstation/documents/${id}/content${page?`#page=${page}`:''}`}}));
+beforeEach(()=>vi.resetAllMocks());
+it('shows received Task worklist entries and opens coding',async()=>{
+  vi.mocked(api.intake).mockResolvedValue([{task_id:'task1',intake_id:'intake1',patient:{id:'p1',name:'Fictional Patient',birth_date:'1958-03-14',patient_number:'123',case_numbers:['CASE1']},document:'Original scanned document',captured_by:'Maria Schmidt',confirmed_by:'Dr Demo',received_at:'2026-11-27T10:00:00Z',counts:{diagnosis:1,medication:1}}]);
+  render(<MemoryRouter><IntakeWorklist/></MemoryRouter>);
+  expect(await screen.findByText('Fictional Patient')).toBeInTheDocument();
+  expect(screen.getByText('Transcription confirmed by Dr Demo')).toBeInTheDocument();
+  expect(screen.getByRole('link',{name:/Fictional Patient/})).toHaveAttribute('href','/workstation/intake/task1');
+});
+it('keeps transcription read-only and requires coding decisions before validation and finalisation',async()=>{
+  const items=reviewItems().filter(i=>i.id==='med-1' || i.id==='dx-1');
+  const detail:CodingDetail={task_id:'task1',version:'2',status:'requested',patient:{id:'p1',encounter_id:'e1',patient_number:'123',name:'Fictional Patient',birthDate:'1958-03-14',case_number:'CASE1',ward:null},patient_id:'p1',captured_by:'Maria Schmidt',confirmed_by:'Dr Demo',document_id:'doc1',document_date:'2026-10-30',metrics:{ocr:100},items,choices:{},candidates:{'dx-1':[{code:'I10.90',display:'Catalogue title',catalogue_version:'2026',demo_subset:true}],'med-1':[]},suggestions:{'dx-1':'I10.90','med-1':null},catalogues:{icd10gm:{version:'2026',demo_subset:true},atc:{version:'2026',demo_subset:true}},message:null};
+  vi.mocked(api.coding).mockResolvedValue(detail);
+  vi.mocked(api.saveCodes).mockImplementation(async(_,choices)=>({choices,version:'3'}));
+  const report={errors:{count:0,messages:[]},warnings:{count:2,messages:[]},information:{count:0,messages:[]},complete:true,validator:'HL7 official validator',duration_ms:1200};
+  vi.mocked(api.validateIntake).mockResolvedValue({validation:report,catalogues:detail.catalogues});
+  vi.mocked(api.finaliseIntake).mockResolvedValue({status:'completed',validation:report});
+  render(<MemoryRouter initialEntries={['/workstation/intake/task1']}><Routes><Route path="/workstation/intake/:taskId" element={<IntakeCoding/>}/></Routes></MemoryRouter>);
+  expect(await screen.findByRole('heading',{name:'Arterielle Hypertonie'})).toBeInTheDocument();
+  expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
+  expect(screen.getByTitle('Original document')).toHaveAttribute('src','/api/workstation/documents/doc1/content');
+  const final=screen.getByRole('button',{name:'Finalise to patient record'});expect(final).toBeDisabled();
+  const dx=screen.getByRole('heading',{name:'Arterielle Hypertonie'}).closest('article')!;
+  await userEvent.click(within(dx).getByRole('button',{name:'Accept'}));
+  await waitFor(()=>expect(api.saveCodes).toHaveBeenCalledWith('task1',{'dx-1':'I10.90'},'2'));
+  const med=screen.getByText('Ramipril 5 mg').closest('article')!;
+  await userEvent.click(within(med).getByRole('button',{name:'No code'}));
+  await waitFor(()=>expect(final).toBeEnabled());
+  await userEvent.click(screen.getByRole('button',{name:'Check compatibility'}));
+  expect(await screen.findByText('ISiK validation: 0 errors, 2 warnings')).toBeInTheDocument();
+  await userEvent.click(final);
+  expect(await screen.findByRole('link',{name:'Open patient chart'})).toHaveAttribute('href','/workstation/patients/p1');
+  expect(api.finaliseIntake).toHaveBeenCalledWith('task1','3');
+});

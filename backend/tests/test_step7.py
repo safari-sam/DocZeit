@@ -104,7 +104,7 @@ def test_invalid_status_transitions_return_clear_conflicts(client, selected_pati
     assert 'Expected: review, in_review' in response.json()['detail']
     response = client.post(f'/cases/{case_id}/transfer')
     assert response.status_code == 409
-    assert 'Expected: approved, transferred' in response.json()['detail']
+    assert 'Expected: review, in_review' in response.json()['detail']
 
 
 class PatientDirectory:

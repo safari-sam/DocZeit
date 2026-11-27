@@ -35,11 +35,12 @@ export function AuthProvider({children}:{children:React.ReactNode}){
   },[session?.expires_at]);
   return <AuthContext.Provider value={{user:session,login,logout,ended,logoutError}}>{children}{session && remaining<=60 && remaining>0 && <div className="fixed inset-0 z-50 bg-slate-950/50 grid place-items-center p-5"><section className="card max-w-md space-y-4" role="alertdialog" aria-modal="true" aria-labelledby="idle-heading"><h2 id="idle-heading" className="text-xl font-semibold">Your session is about to end</h2><p>You will be signed out in {remaining} seconds after 30 minutes of inactivity.</p><button onClick={()=>void authApi.request('activity').then(s=>{setSession(s);setRemaining(1800);}).catch(()=>void logout())}>Keep working</button><button className="secondary ml-3" onClick={()=>void logout()}>Sign out</button></section></div>}</AuthContext.Provider>;
 }
-export function RequireSession({physician=false}:{physician?:boolean}){
+export function RequireSession({physician=false,coding=false}:{physician?:boolean;coding?:boolean}){
   const {user}=useAuth(),location=useLocation();
   const context=useOutletContext<Context|undefined>();
   if(user===undefined)return <main className="p-8" role="status">Checking session...</main>;
   if(!user)return <Navigate to={`/login?next=${encodeURIComponent(location.pathname)}`} replace/>;
+  if(coding && user.can_code!==true && user.role!=='physician')return <main className="p-6"><h1>Coding access required</h1></main>;
   if(physician && user.role!=='physician')return <main className="max-w-3xl mx-auto p-6"><section className="card space-y-4"><h1>Physician access required</h1><p>The review queue and receiving workstation are available to physicians only.</p><Link className="touch-link" to="/home">Go to Home</Link></section></main>;
   return <Outlet context={context}/>;
 }

@@ -1,3 +1,4 @@
+import {IntakeWorklist,IntakeCoding} from './Intake';
 import {createRoot} from 'react-dom/client';
 import {createBrowserRouter, Link, Navigate, Outlet, RouterProvider, useNavigate} from 'react-router';
 import {AuthProvider, Login, RequireSession, useAuth} from './Auth';
@@ -56,8 +57,10 @@ const router = createBrowserRouter([
     element: <RequireSession/>,
     children: [
       {path: 'workstation/login', element: <Navigate to="/login?next=%2Fworkstation" replace/>},
-      {path: 'workstation', element: <RequireSession physician/>, children: [{element: <WorkstationLayout/>, children: [
+      {path: 'workstation', element: <RequireSession coding/>, children: [{element: <WorkstationLayout/>, children: [
         {index: true, element: <WorkstationPatients/>},
+        {path:'intake',element:<IntakeWorklist/>},
+        {path:'intake/:taskId',element:<IntakeCoding/>},
         {path: 'patients/:pid', element: <WorkstationChart/>},
         {path: '*', element: <Navigate to="/workstation" replace/>},
       ]}]},

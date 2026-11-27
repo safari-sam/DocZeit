@@ -1,4 +1,5 @@
 import json
+import os
 import logging
 import shutil
 import tempfile
@@ -14,15 +15,17 @@ from fastapi.middleware.cors import CORSMiddleware
 from pydantic import ValidationError
 
 from .config import AzureSettings
-from .models import CaseCreate, Case, ConfirmAllRequest, ConfirmAllResult, EditHistory, ICDSelection, ItemPatch, Page, PageLabelPatch, PageOrder, ProcessingState, TransferAck
+from .models import CaseCreate, Case, ConfirmAllRequest, ConfirmAllResult, EditHistory, ICDSelection, ItemPatch, Page, PageLabelPatch, PageOrder, ProcessingState, TransferAck, SecondReader
 from .pipeline.runner import run as run_pipeline
 from .imaging import crop_jpeg, display_path, rasterize_page
+from .pipeline.handwriting import handwritten, unclear, acknowledge
 from .pipeline.clients import PipelineError
 from .terminology import get_icd10gm, search_icd10gm, validate_icd10gm
 from .fhir import service as fhir_service
 from .demo import seed_all
 from .auth import current_user, physician, session_user, actor_context
-from . import auth
+from . import auth, outbox
+from . import intake
 from fastapi.responses import JSONResponse
 from .fhir.settings import get_config
 from .fhir.scan_metadata import transfer_identity
@@ -42,11 +45,17 @@ async def authenticate_request(request: Request, call_next):
         if protected and not public:
             user,_=session_user(request,touch=request.method not in {'GET','HEAD','OPTIONS'})
             token=actor_context.set(user)
-            if path.startswith('/workstation'): physician()
+            if path.startswith('/workstation/intake'):
+                from .kis_coding import require_coder
+                require_coder(user)
+            elif path.startswith('/workstation/documents/') and user.role!='physician':
+                from .kis_coding import require_coder
+                require_coder(user)
+            elif path.startswith('/workstation'): physician()
             if path.startswith('/queue'): physician()
             if path.startswith('/cases/'):
                 import re
-                clinical=(request.method=='PATCH' and '/items/' in path) or any(path.endswith(suffix) for suffix in ('/confirm-all','/identity/confirm','/approve','/send','/transfer','/review/claim','/review/release')) or '/fhir' in path
+                clinical=(request.method=='PATCH' and '/items/' in path) or any(path.endswith(suffix) for suffix in ('/confirm-all','/identity/confirm','/approve','/send','/submit-intake','/transfer','/review/claim','/review/release')) or '/fhir' in path
                 if clinical: physician()
         result=await call_next(request)
         if protected or path.startswith('/auth'): result.headers['Cache-Control']='no-store'
@@ -79,6 +88,22 @@ def seed_demo_context():
                 else:
                     time.sleep(2)
     Thread(target=seed, daemon=True).start()
+    for restored,folder in outbox.recover():
+        cases[restored.id]=restored
+        if restored.second_reader.status=='checking':
+            restored.second_reader=SecondReader(status='unavailable',late=restored.delivery_status=='delivered',message='Second check did not finish before restart. The reviewed intake is preserved.')
+            outbox.save(restored,folder)
+        if folder:uploads[restored.id]=folder
+        if restored.delivery_status=='delivered' and folder:
+            try:
+                if folder.exists():shutil.rmtree(folder)
+                uploads.pop(restored.id,None)
+                restored.pages=[];restored.ocr_pages=[];restored.identity_found_text=None;restored.section_headings=[]
+                restored.items=[i for i in restored.items if i.review_status in {'confirmed','edited'}]
+                outbox.save(restored,None)
+            except OSError:pass
+        if restored.delivery_status=='sending':
+            Thread(target=deliver_intake,args=(restored.id,),daemon=True).start()
 
 
 @app.get('/terminology/icd10gm/search')
@@ -146,7 +171,7 @@ def create_case(body: CaseCreate):
 
 
 def case_summary(case):
-    return {key:value for key,value in case.model_dump(mode='json').items() if key in {'id','patient','status','created_by','created_at','submitted_by','submitted_at','reviewed_by','review_lock_expires_at','approved_by','approved_at','transfer_ack'}} | {'page_count':len(case.pages),'item_count':len(case.items),'blocked_count':sum(any(f.startswith('block:') for f in i.flags) and i.review_status!='rejected' for i in case.items)+sum(f.startswith('block:') for f in case.flags)}
+    return {key:value for key,value in case.model_dump(mode='json').items() if key in {'id','patient','status','created_by','created_at','submitted_by','submitted_at','reviewed_by','review_lock_expires_at','approved_by','approved_at','transfer_ack','intake_id','delivery_status','delivery_error','delivery_attempts'}} | {'page_count':len(case.pages),'item_count':len(case.items),'blocked_count':sum(any(f.startswith('block:') for f in i.flags) and i.review_status!='rejected' for i in case.items)+sum(f.startswith('block:') for f in case.flags)}
 
 
 @app.get('/cases')
@@ -155,7 +180,7 @@ def list_cases(view: str='drafts'):
     if view not in {'drafts','transfers'}: raise HTTPException(422,'Choose drafts or transfers')
     with lock:
         selected=[c for c in cases.values() if (c.created_by and c.created_by.username==user.username) or (view=='transfers' and c.approved_by and c.approved_by.username==user.username)]
-        selected=[c for c in selected if (c.status=='transferred')==(view=='transfers')]
+        selected=[c for c in selected if (c.intake_id is not None or c.status=='transferred')==(view=='transfers')]
         return [case_summary(c) for c in sorted(selected,key=lambda c:(c.transfer_ack.received_at if view=='transfers' and c.transfer_ack else c.created_at),reverse=True)]
 
 
@@ -231,7 +256,9 @@ def upload_page(case_id: str, file: UploadFile = File(...), label: str | None = 
         if not valid:
             raise HTTPException(415, "File content does not match its declared JPEG, PNG or PDF type.")
         if case_id not in uploads:
-            uploads[case_id] = Path(tempfile.mkdtemp(prefix="clinical-capture-"))
+            storage=os.getenv('CAPTURE_STORAGE_ROOT')
+            if storage:Path(storage).mkdir(parents=True,exist_ok=True)
+            uploads[case_id] = Path(tempfile.mkdtemp(prefix="clinical-capture-",dir=storage))
         folder = uploads[case_id]
         filename = f"{uuid4().hex}{suffix}"
         (folder / filename).write_bytes(data)
@@ -332,14 +359,47 @@ def item_crop(case_id: str, item_id: str):
 
 
 def process_background(case_id, pages, folder, settings, patient, actor):
+    reader_marker=None
     def publish(**changes):
+        nonlocal reader_marker
         with lock:
             case = cases[case_id]
             for key, value in changes.items():
                 setattr(case, key, value)
+                if key=='second_reader':reader_marker=value
             case.version += 1
             if changes.get('status') in {'review','capturing'}: audit(case,'processing_completed' if changes['status']=='review' else 'processing_failed',actor)
-    run_pipeline(pages, folder, patient, settings, publish)
+    def finish_reader(report):
+        with lock:
+            case=cases.get(case_id)
+            if case is not None and case.second_reader is reader_marker:
+                apply_reader_report(case_id,report,actor)
+    run_pipeline(pages, folder, patient, settings, publish,finish_reader=finish_reader)
+
+
+def apply_reader_report(case_id,report,actor):
+    with lock:
+        case=cases.get(case_id)
+        if case is None or case.status=='capturing':return
+        if case.status=='transferred':
+            case.second_reader=SecondReader(status='unavailable',late=True,message='Second check did not finish before transfer. No additional review was applied.',completed_at=now())
+            case.metrics['second_reader']=report.duration_ms
+            case.version+=1
+            outbox.save(case,uploads.get(case_id))
+            return
+        report.late=case.status=='approved'
+        case.second_reader=report
+        case.metrics['second_reader']=report.duration_ms
+        affected={f.item_id for f in report.findings if f.item_id}
+        if not report.late:
+            for item in case.items:
+                if item.id in affected and item.review_status in {'confirmed','edited'}:
+                    previous=item.review_status
+                    item.review_status='pending'
+                    item.edit_history.append(EditHistory(field='review_status',old_value=previous,new_value='pending',at=now(),by='system:second_reader'))
+            update_review_completion(case)
+        audit(case,'second_reader_completed',actor,status=report.status,finding_count=len(report.findings),late=report.late)
+        case.version+=1
 
 
 @app.get("/cases/{case_id}/processing", response_model=ProcessingState)
@@ -367,12 +427,8 @@ def process(case_id: str, background_tasks: BackgroundTasks):
                                            'identity_confirmed_at': None, 'identity_confirmed_by': None,
                                            "processing": {'step': 'done', 'message': 'Demo fallback data - not extracted from your pages'}})
             cases[case_id] = updated
-            for item in updated.items:
-                if item.type == 'diagnosis' and item.icd10gm_suggestion:
-                    entry = get_icd10gm(item.icd10gm_suggestion.code)
-                    if entry and entry['terminal']:
-                        item.icd = ICDSelection(code=entry['code'], display=entry['display'], source='suggested', demo_subset=entry['demo_subset'])
             return updated.model_copy(deep=True)
+        case.second_reader = SecondReader()
         case.status = 'processing'
         case.items = []
         case.flags = []
@@ -455,18 +511,19 @@ def confirm_all(case_id: str, body: ConfirmAllRequest):
         for index, item in enumerate(case.items):
             if item.id not in selected:
                 continue
-            if item.review_status != 'pending' or any(flag.startswith('block:') for flag in item.flags):
+            if item.review_status != 'pending' or any(flag.startswith('block:') for flag in item.flags) or (handwritten(item) and (not body.handwriting_reviewed or unclear(item))):
                 skipped.append(item.id)
                 continue
             updated = item.model_copy(deep=True)
             confirm_printed_values(updated)
+            if handwritten(item):acknowledge(updated)
             updated.review_status = 'confirmed'
             add_history(item, updated)
             case.items[index] = updated
             changed = True
         if changed:
             update_review_completion(case)
-            audit(case,'items_confirmed')
+            audit(case,'handwritten_items_confirmed' if body.handwriting_reviewed else 'items_confirmed',item_ids=[i.id for i in case.items if i.id in selected and i.id not in skipped])
             case.version += 1
         return ConfirmAllResult(items=[item.model_copy(deep=True) for item in case.items], skipped_item_ids=skipped, version=case.version)
 
@@ -477,6 +534,8 @@ def patch_item(case_id: str, item_id: str, patch: ItemPatch):
         case = get_case(case_id)
         require_review(case)
         item = find_item(case, item_id)
+        if handwritten(item) and patch.review_status in {'confirmed','edited'} and not patch.editor_save:
+            raise HTTPException(409,'Handwritten items require explicit source acknowledgment or editor Save')
         fields = patch.fields or {}
         if patch.editor_save and patch.review_status == 'rejected':
             raise HTTPException(422, 'Use either editor Save or Reject, not both')
@@ -485,17 +544,13 @@ def patch_item(case_id: str, item_id: str, patch: ItemPatch):
         if fields.keys() - editable:
             raise HTTPException(422, "Only clinical fields and review flags may be edited; source evidence is immutable")
         if 'icd' in fields:
-            choice = fields['icd']
-            if not isinstance(choice, dict): raise HTTPException(422, 'ICD selection must be an object')
-            code = choice.get('code')
-            if code is None:
-                fields['icd'] = ICDSelection().model_dump()
-            else:
-                if not isinstance(code, str) or not validate_icd10gm(code): raise HTTPException(422, 'Select a terminal code from the installed ICD-10-GM catalogue, or choose No code')
-                entry = get_icd10gm(code)
-                source = item.icd.source if code == item.icd.code and choice.get('source') == item.icd.source else 'doctor_selected'
-                fields['icd'] = ICDSelection(code=code, display=entry['display'], source=source, demo_subset=entry['demo_subset']).model_dump()
-        manual_blocks = {'block:handwritten_needs_manual_review', 'block:quote_not_found', 'block:unresolved', 'block:marker_not_in_quote'}
+            choice=fields['icd']
+            if not isinstance(choice,dict):raise HTTPException(422,'Invalid document code')
+            code=choice.get('code')
+            if code is not None and (not isinstance(code,str) or code not in item.source.quote):
+                raise HTTPException(422,'Capture only copies codes stated in the source. Coding happens in KIS.')
+            fields['icd']=ICDSelection(code=code,display=item.text.value if code else None,source='document' if code else 'none').model_dump()
+        manual_blocks = {'block:handwritten_needs_manual_review', 'block:handwritten_unclear', 'block:quote_not_found', 'block:unresolved', 'block:marker_not_in_quote'}
         if 'icd' in fields: manual_blocks.add('block:invalid_icd_code')
         blocks = {flag for flag in item.flags if flag.startswith('block:')}
         if blocks and patch.review_status != 'rejected' and not patch.editor_save:
@@ -505,6 +560,8 @@ def patch_item(case_id: str, item_id: str, patch: ItemPatch):
         except ValidationError:
             raise HTTPException(422, "Invalid clinical field values") from None
         if item.type=='medication' and 'schema' in fields and updated.schema!=item.schema:updated.table_dosage=None
+        if handwritten(item) and 'handwritten' not in updated.flags:
+            raise HTTPException(409,'The handwriting detection flag is source evidence and cannot be removed')
         removed = blocks - set(updated.flags)
         if removed and (not patch.editor_save or removed - manual_blocks):
             raise HTTPException(409, 'Source blocks can only be resolved by an explicit editor Save or by rejecting the item')
@@ -516,14 +573,12 @@ def patch_item(case_id: str, item_id: str, patch: ItemPatch):
         if 'icd10gm_suggestion' in fields and 'icd' not in fields:
             legacy = updated.icd10gm_suggestion
             if legacy:
-                if not validate_icd10gm(legacy.code): raise HTTPException(422, 'The source ICD code is not a terminal code in the installed catalogue')
-                entry = get_icd10gm(legacy.code)
-                updated.icd = ICDSelection(code=legacy.code, display=entry['display'], source='document', demo_subset=entry['demo_subset'])
-            else:
-                updated.icd = ICDSelection()
+                updated.icd=ICDSelection(code=legacy.code,display=legacy.display,source='document')
+            else:updated.icd=ICDSelection()
             fields['icd'] = updated.icd.model_dump()
         changed = any(item.model_dump()[name] != updated.model_dump()[name] for name in fields)
         if patch.editor_save:
+            if handwritten(item):acknowledge(updated)
             updated.review_status = 'edited' if changed else 'confirmed'
             updated.flags = [flag for flag in updated.flags if flag not in manual_blocks]
         else:
@@ -562,89 +617,107 @@ def approve(case_id: str):
         return case.model_copy(deep=True)
 
 
-@app.post("/cases/{case_id}/transfer", response_model=TransferAck)
-def transfer(case_id: str):
+def deliver_intake(case_id):
+    started=time.perf_counter()
     with lock:
-        get_case(case_id)
-        operation_lock = transfer_locks.setdefault(case_id, Lock())
-    with operation_lock:
+        current=cases.get(case_id)
+        if not current:return
+        snapshot=current.model_copy(deep=True);folder=uploads.get(case_id)
+    try:
+        from .fhir.documents import assemble_pdf
+        from .fhir.client import post_transaction
+        payload=intake.payload_from_case(snapshot)
+        transaction=intake.build_transaction(payload,assemble_pdf(snapshot.pages,folder),get_config())
+        result=None
+        for attempt in range(3):
+            with lock:
+                current=cases.get(case_id)
+                if current is None:return
+                current.delivery_attempts=attempt+1
+                outbox.save(current,folder)
+            try:
+                result=post_transaction(transaction,get_config());break
+            except Exception:
+                if attempt==2:raise
+                time.sleep(float(os.getenv('INTAKE_RETRY_BACKOFF_SECONDS','0.5'))*(2**attempt))
         with lock:
-            case = get_case(case_id)
-            require_status(case, 'approved', 'transferred')
-            if case.transfer_ack:
-                folder = uploads.get(case_id)
-                if folder is not None:
-                    try:
-                        shutil.rmtree(folder, ignore_errors=False)
-                        uploads.pop(case_id, None)
-                        case.transfer_audit.append({'cleanup_completed_at': now().isoformat()})
-                    except OSError: pass
-                return case.transfer_ack.model_copy(deep=True)
-            snapshot = case.model_copy(deep=True)
-            folder = uploads.get(case_id)
-        try:
-            bundle = fhir_service.build(snapshot, folder)
-            result = fhir_service.send(bundle)
-        except HTTPException: raise
-        except (PipelineError, ValueError) as exc:
-            raise HTTPException(502, str(exc) if isinstance(exc, PipelineError) else 'FHIR export could not be prepared. Check the reviewed data and configured adapter.') from None
-        except Exception:
-            raise HTTPException(502, 'KIS transfer failed. The case remains approved; retry is safe.') from None
-        with lock:
-            case = get_case(case_id)
-            case.status = 'transferred'
-            case.transfer_state = None
-            case.transfer_error = None
-            audit(case,'transferred',transfer_id=transfer_identity(snapshot.id,get_config()))
-            case.version += 1
-            server_time = result['server_time']
-            case.transfer_ack = TransferAck(transfer_id=transfer_identity(snapshot.id, get_config()), received_at=server_time, server_time=server_time,
-                                             created=result['created'], version=case.version, bundle_version=snapshot.version)
-            case.validation = None
-            fhir_service.retain_export_metadata(case_id, bundle)
-            for item in case.items:
-                if item.review_status == 'rejected':
-                    case.transfer_audit.append({'item_id': item.id, 'type': item.type, 'review_status': 'rejected', 'reason': item.rejection_reason, 'edit_history': [entry.model_dump(mode='json') for entry in item.edit_history]})
-            case.items = [item for item in case.items if item.review_status in {'confirmed', 'edited'}]
-            case.ocr_pages = []
-            case.identity_found_text = None
-            case.section_headings = []
-            case.pages = []
+            current=cases.get(case_id)
+            if current is None:return
+            current.delivery_error=None
+            current.transfer_state=None;current.transfer_error=None
+            current.metrics['send']=round((time.perf_counter()-started)*1000,2)
+            current.version+=1
+            current.transfer_ack=TransferAck(transfer_id=payload.intake_id,received_at=result['server_time'],server_time=result['server_time'],created=result['created'],version=current.version,bundle_version=snapshot.version)
+            audit(current,'intake_delivered',snapshot.approved_by,intake_id=payload.intake_id)
+            current.transfer_audit.extend({'item_id':i.id,'type':i.type,'review_status':i.review_status,'reason':i.rejection_reason,'edit_history':[h.model_dump(mode='json') for h in i.edit_history]} for i in current.items if i.review_status=='rejected')
+            receipt=current.model_copy(deep=True)
+            receipt.delivery_status='delivered';receipt.status='transferred'
+            outbox.save(receipt,folder)  # Persist HAPI acknowledgment before deleting the source.
+            current.items=[i for i in current.items if i.review_status in {'confirmed','edited'}]
+            current.pages=[];current.ocr_pages=[];current.identity_found_text=None;current.section_headings=[]
             fhir_service.forget_source(case_id)
-            if folder is not None:
-                try:
-                    shutil.rmtree(folder)
-                    uploads.pop(case_id, None)
-                except OSError:
-                    # The stored acknowledgment prevents another transaction while cleanup is retried.
-                    case.transfer_audit.append({'cleanup_pending': True})
-            return case.transfer_ack.model_copy(deep=True)
+            if folder and folder.exists():
+                try:shutil.rmtree(folder);uploads.pop(case_id,None)
+                except OSError:current.transfer_audit.append({'cleanup_pending':True})
+            current.delivery_status='delivered';current.status='transferred'
+            outbox.save(current,uploads.get(case_id))
+    except Exception:
+        with lock:
+            current=cases.get(case_id)
+            if current:
+                if current.transfer_ack and not current.pages:
+                    current.delivery_status='delivered';current.status='transferred';current.transfer_state=None
+                    current.transfer_audit.append({'receipt_cleanup_pending':True})
+                    return
+                current.delivery_status='failed';current.transfer_state='failed'
+                current.delivery_error='Intake delivery failed after retrying. Your reviewed pages are kept. Retry sending.'
+                current.transfer_error=current.delivery_error
+                current.metrics['send']=round((time.perf_counter()-started)*1000,2)
+                current.version+=1
+                outbox.save(current,uploads.get(case_id))
 
 
-@app.post('/cases/{case_id}/send', response_model=Case, status_code=202)
-def send_in_background(case_id: str):
-    from contextvars import copy_context
+@app.post('/cases/{case_id}/submit-intake',status_code=202)
+def submit_intake(case_id:str):
+    began=time.perf_counter()
+    with lock:
+        case=get_case(case_id);physician()
+        if case.intake_id and case.delivery_status in {'sending','delivered'}:
+            return {'intake_id':case.intake_id,'delivery_status':case.delivery_status}
+        if case.status!='approved':approve(case_id)
+        if not identity_resolved(case) or any(f.startswith('block:') for f in case.flags) or any(i.review_status=='pending' or (i.review_status!='rejected' and any(f.startswith('block:') for f in i.flags)) for i in case.items):
+            raise HTTPException(409,'Resolve identity and every pending or blocked item before sending intake')
+        intake.payload_from_case(case)  # Pydantic-only pre-send check; no I/O or PDF/FHIR building.
+        if not case.pages or not uploads.get(case_id):raise HTTPException(409,'At least one original page is required for intake delivery')
+        case.intake_id=intake.identity(case.id);case.delivery_status='sending';case.delivery_error=None
+        case.transfer_state='sending';case.transfer_error=None;case.delivery_attempts=0;case.version+=1
+        case.metrics['submit_intake']=round((time.perf_counter()-began)*1000,2)
+        audit(case,'intake_queued',intake_id=case.intake_id)
+        try:outbox.save(case,uploads.get(case_id))
+        except OSError:
+            case.delivery_status='failed';case.transfer_state='failed';case.delivery_error='The intake could not be queued durably. Retry sending.'
+            raise HTTPException(503,case.delivery_error) from None
+        case.metrics['submit_intake']=round((time.perf_counter()-began)*1000,2)
+        Thread(target=deliver_intake,args=(case_id,),daemon=True).start()
+        return {'intake_id':case.intake_id,'delivery_status':'sending'}
+
+
+@app.post('/cases/{case_id}/send',response_model=Case,status_code=202)
+def send_in_background(case_id:str):
+    submit_intake(case_id)
+    with lock:return get_case(case_id).model_copy(deep=True)
+
+
+@app.post('/cases/{case_id}/transfer',status_code=202)
+def transfer(case_id:str):
+    return submit_intake(case_id)
+
+
+@app.get('/cases/{case_id}/metrics')
+def case_metrics(case_id:str):
     with lock:
         case=get_case(case_id)
-        physician()
-        if case.status == 'transferred' or case.transfer_state == 'sending':
-            return case.model_copy(deep=True)
-        if case.status != 'approved': approve(case_id)
-        case.transfer_state='sending'
-        case.transfer_error=None
-        case.version+=1
-        context=copy_context()
-        def work():
-            try: transfer(case_id)
-            except Exception:
-                with lock:
-                    case=cases.get(case_id)
-                    if case and case.status != 'transferred':
-                        case.transfer_state='failed'
-                        case.transfer_error='Sending failed. Your reviewed data is kept. Retry sending.'
-                        case.version+=1
-        Thread(target=lambda:context.run(work),daemon=True).start()
-        return case.model_copy(deep=True)
+        return {'case_id':case.id,'units':'milliseconds','steps':case.metrics.copy()}
 
 
 def reviewed_snapshot(case_id):
@@ -659,28 +732,13 @@ def reviewed_snapshot(case_id):
 
 @app.get('/cases/{case_id}/fhir')
 def download_fhir(case_id: str):
-    case, folder = reviewed_snapshot(case_id)
-    try: bundle = fhir_service.build(case, folder)
-    except PipelineError as exc: raise HTTPException(409, str(exc)) from None
-    except Exception: raise HTTPException(409, 'The reviewed FHIR export could not be prepared') from None
-    return Response(json.dumps(bundle, ensure_ascii=False), media_type='application/fhir+json', headers={'Content-Disposition': f'attachment; filename="{case.id}-v{case.version}.json"', 'Cache-Control': 'no-store'})
-
+    get_case(case_id)
+    raise HTTPException(409,'ISiK output is prepared in the KIS coding worklist after intake delivery.')
 
 @app.post('/cases/{case_id}/fhir/validate')
-def validate_fhir(case_id: str):
-    case, folder = reviewed_snapshot(case_id)
-    try:
-        bundle = fhir_service.build(case, folder)
-        report = fhir_service.validate(bundle)
-    except PipelineError as exc: raise HTTPException(409, str(exc)) from None
-    except Exception: raise HTTPException(503, 'FHIR export validation could not be started. Check the adapter configuration.') from None
-    with lock:
-        current = get_case(case_id)
-        if current.version != case.version: raise HTTPException(409, 'The case changed during validation. Check FHIR again.')
-        current.validation = report
-        audit(current,'fhir_validated')
-        current.version += 1
-    return report
+def validate_fhir(case_id:str):
+    get_case(case_id)
+    raise HTTPException(409,'Compatibility validation runs in the KIS coding worklist.')
 
 
 

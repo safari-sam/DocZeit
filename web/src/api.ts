@@ -55,9 +55,10 @@ export const api = {
   processing: (id: string) => request<ProcessingState>(`/cases/${encodeURIComponent(id)}/processing`),
   patchItem: (id: string, itemId: string, review_status: ReviewStatus, fields?: ItemFields, editor_save = false, reason?: string) => request<Case>(`/cases/${encodeURIComponent(id)}/items/${encodeURIComponent(itemId)}`, {method: 'PATCH', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({review_status, fields, editor_save, reason})}),
   confirmIdentity: (id: string) => request<Case>(`/cases/${encodeURIComponent(id)}/identity/confirm`, post),
-  confirmAll: (id: string, item_ids: string[]) => request<ConfirmAllResult>(`/cases/${encodeURIComponent(id)}/confirm-all`, {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({item_ids})}),
+  confirmAll: (id: string, item_ids: string[], handwriting_reviewed = false) => request<ConfirmAllResult>(`/cases/${encodeURIComponent(id)}/confirm-all`, {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({item_ids,handwriting_reviewed})}),
   crop: (id: string, itemId: string) => `/api/cases/${encodeURIComponent(id)}/items/${encodeURIComponent(itemId)}/crop`,
   approve: (id: string) => request<Case>(`/cases/${encodeURIComponent(id)}/approve`, post),
-  send: (id:string) => request<Case>(`/cases/${encodeURIComponent(id)}/send`, post),
+  submitIntake:(id:string)=>request<{intake_id:string;delivery_status:'sending'|'delivered'|'failed'}>(`/cases/${encodeURIComponent(id)}/submit-intake`,post),
+  send:(id:string)=>request<Case>(`/cases/${encodeURIComponent(id)}/send`,post),
   transfer: (id: string) => request<TransferAck>(`/cases/${encodeURIComponent(id)}/transfer`, post),
 };

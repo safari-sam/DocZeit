@@ -10,7 +10,7 @@ import {api} from '../src/api';
 import type {Case, Context, Item} from '../src/types';
 import {reviewItems} from './fixtures';
 
-vi.mock('../src/api', () => ({api: {getCase: vi.fn(), claim: vi.fn(), confirmAll: vi.fn(), confirmIdentity: vi.fn(), patchItem: vi.fn(), createCase: vi.fn(), validateFhir: vi.fn(), fhirDownload: vi.fn(), approve: vi.fn(), transfer: vi.fn(), send: vi.fn(), searchIcd: vi.fn()}}));
+vi.mock('../src/api', () => ({api: {getCase: vi.fn(), claim: vi.fn(), confirmAll: vi.fn(), confirmIdentity: vi.fn(), patchItem: vi.fn(), createCase: vi.fn(), validateFhir: vi.fn(), fhirDownload: vi.fn(), approve: vi.fn(), transfer: vi.fn(), send: vi.fn(), submitIntake: vi.fn(), searchIcd: vi.fn()}}));
 vi.mock('../src/SourcePreview', () => ({SourcePreview: () => <div>Source preview</div>}));
 
 let number = 0;
@@ -156,7 +156,7 @@ describe('item editor', () => {
 it('shows only the clinical lists and one review checkbox before a single send action',async()=>{
   const c=makeCase();c.items=c.items.map(i=>({...i,review_status:i.flags.some(f=>f.startsWith('block:'))?'rejected':'confirmed'})) as Item[];
   mount(c,'summary');
-  const send=await screen.findByRole('button',{name:'Approve and send to KIS'});
+  const send=await screen.findByRole('button',{name:'Send to KIS'});
   expect(send).toBeDisabled();expect(screen.queryByRole('button',{name:'Check FHIR'})).not.toBeInTheDocument();
   expect(screen.queryByRole('table')).not.toBeInTheDocument();
   expect(screen.getByRole('heading',{name:'Diagnoses 2'})).toBeInTheDocument();
@@ -164,22 +164,22 @@ it('shows only the clinical lists and one review checkbox before a single send a
   await userEvent.click(screen.getByRole('checkbox',{name:'I have reviewed all items'}));
   expect(send).toBeEnabled();
   vi.mocked(api.approve).mockResolvedValue({...c,status:'approved'});
-  vi.mocked(api.send).mockRejectedValue(new Error('FHIR validation errors block transfer.'));
+  vi.mocked(api.submitIntake).mockRejectedValue(new Error('FHIR validation errors block transfer.'));
   await userEvent.click(send);
-  expect(api.send).toHaveBeenCalledWith(c.id);
+  expect(api.submitIntake).toHaveBeenCalledWith(c.id);
   expect(await screen.findByText('FHIR validation errors block transfer.')).toBeInTheDocument();
 });
 
 it('opens the clinical summary immediately after the send request is accepted',async()=>{
   const c=makeCase();c.items=c.items.map(i=>({...i,review_status:i.flags.some(f=>f.startsWith('block:'))?'rejected':'confirmed'})) as Item[];
-  const pending={...c,status:'approved' as const,transfer_state:'sending' as const,document_date:'2026-10-30'};
-  vi.mocked(api.send).mockResolvedValue(pending);
+  const pending={...c,status:'approved' as const,transfer_state:'sending' as const,intake_id:'test-intake',delivery_status:'sending' as const,document_date:'2026-10-30'};
+  vi.mocked(api.submitIntake).mockResolvedValue(pending);
   const router=mount(c,'summary');
-  await screen.findByRole('button',{name:'Approve and send to KIS'});
+  await screen.findByRole('button',{name:'Send to KIS'});
   vi.mocked(api.getCase).mockResolvedValue(pending);
   await userEvent.click(screen.getByRole('checkbox',{name:'I have reviewed all items'}));
-  await userEvent.click(screen.getByRole('button',{name:'Approve and send to KIS'}));
-  expect(await screen.findByRole('heading',{name:'Sending to KIS'})).toBeInTheDocument();
+  await userEvent.click(screen.getByRole('button',{name:'Send to KIS'}));
+  expect(await screen.findByRole('heading',{name:/Sent to KIS intake - captured and reviewed/})).toBeInTheDocument();
   expect(router.state.location.pathname).toBe(`/capture/${c.id}/done`);
   expect(screen.getByText('2026-10-30')).toBeInTheDocument();
   expect(screen.queryByText('Transfer ID')).not.toBeInTheDocument();
@@ -209,4 +209,37 @@ it.each(['summary','overview'] as const)('opens the clinical summary for a trans
   expect(screen.queryByText(/Captured, reviewed and transferred in/)).not.toBeInTheDocument();
   expect(router.state.location.pathname).toBe(`/capture/${c.id}/done`);
   router.dispose();
+});
+
+it('separates handwritten bulk review from printed Confirm all',async()=>{
+  const c=makeCase();c.items[0].flags=['handwritten','warn:handwritten_check_source'];mount(c);
+  expect(await screen.findByText(/Handwritten notes detected in 2 items/)).toBeInTheDocument();
+  expect(screen.getByText('Handwritten - check source')).toBeInTheDocument();
+  expect(screen.getByRole('button',{name:'Confirm all medications (2)'})).toBeEnabled();
+  const hand=screen.getByRole('button',{name:'Confirm handwritten medications (1)'});
+  expect(hand).toBeDisabled();
+  vi.mocked(api.confirmAll).mockResolvedValue({items:c.items.map(i=>i.id==='med-1'?{...i,review_status:'confirmed'}:i) as Item[],skipped_item_ids:[],version:3});
+  await userEvent.click(screen.getByRole('checkbox',{name:'I checked the handwritten medications against the source'}));
+  await userEvent.click(hand);
+  expect(api.confirmAll).toHaveBeenCalledWith(c.id,['med-1'],true);
+});
+
+it('requires a source acknowledgment for individual handwritten OK and blocks unclear handwriting',async()=>{
+  const c=makeCase();c.items[0].flags=['handwritten','warn:handwritten_check_source'];c.items[3].flags.push('block:handwritten_unclear');mount(c);
+  const ok=await screen.findByRole('button',{name:'OK: Ramipril 5 mg'});
+  expect(ok).toBeDisabled();
+  expect(screen.getByText('Unclear handwriting')).toBeInTheDocument();
+  expect(screen.getByRole('button',{name:'OK: Unreadable'})).toBeDisabled();
+  vi.mocked(api.confirmAll).mockResolvedValue({items:c.items,skipped_item_ids:[],version:3});
+  await userEvent.click(screen.getByRole('checkbox',{name:'I checked this handwritten item against the source'}));
+  await userEvent.click(ok);
+  expect(api.confirmAll).toHaveBeenCalledWith(c.id,['med-1'],true);
+});
+
+it('lets a physician exclude unclear handwriting without changing source evidence',async()=>{
+  const c=makeCase();c.items[3].flags.push('block:handwritten_unclear');mount(c);
+  const exclude=await screen.findByRole('button',{name:'Exclude'});
+  vi.mocked(api.patchItem).mockResolvedValue({...c,items:c.items.map(i=>i.id==='med-4'?{...i,review_status:'rejected'}:i) as Item[]});
+  await userEvent.click(exclude);
+  expect(api.patchItem).toHaveBeenCalledWith(c.id,'med-4','rejected');
 });

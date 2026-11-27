@@ -65,7 +65,7 @@ def test_handwritten_low_confidence_states():
     item = item_for(medication(), ocr_page(handwritten=True, confidence=.5))
     assert item.grounded
     assert 'handwritten' in item.flags
-    assert 'block:handwritten_needs_manual_review' in item.flags
+    assert 'block:handwritten_unclear' in item.flags
     assert 'warn:low_ocr_confidence' in item.flags
     assert item.name.state == 'unreadable'
     assert item.route.state == 'not_stated'
@@ -360,3 +360,12 @@ def test_missing_credentials_without_fallback(monkeypatch):
     import shutil
     shutil.rmtree(uploads.pop(case_id))
     cases.clear()
+
+
+def test_legible_handwriting_keeps_values_but_requires_a_source_check():
+    item=item_for(medication(),ocr_page(handwritten=True,confidence=.99))
+    assert item.name.state=='stated' and item.name.value=='Ramipril'
+    assert 'handwritten' in item.flags and 'warn:handwritten_check_source' in item.flags
+    assert not any(f.startswith('block:handwritten') for f in item.flags)
+    assert item.source.bbox is not None
+    assert item.source.quote=='Ramipril 5 mg 1-0-0'

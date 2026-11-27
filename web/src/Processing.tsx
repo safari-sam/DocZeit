@@ -2,9 +2,10 @@ import {useEffect, useRef, useState} from 'react';
 import {Link, useNavigate, useParams} from 'react-router';
 import {api} from './api';
 import type {ProcessingState} from './types';
+import {Icon} from './Icon';
 import {DemoFallbackBanner} from './DemoFallbackBanner';
 
-const steps = [{key: 'reading', label: 'Reading pages'}, {key: 'extracting', label: 'Extracting medications and diagnoses'}, {key: 'checking', label: 'Checking against source'}, {key: 'coding', label: 'Finding ICD-10-GM suggestions'}];
+const steps = [{key: 'reading', label: 'Reading pages'}, {key: 'extracting', label: 'Extracting medications and diagnoses'}, {key: 'checking', label: 'Checking against source'}];
 export function Processing() {
   const {caseId = ''} = useParams();
   const navigate = useNavigate();
@@ -44,5 +45,5 @@ export function Processing() {
     return () => {active = false; clearTimeout(timer);};
   }, [caseId, attempt, navigate]);
   const index = progress.step === 'done' ? steps.length : Math.max(0, steps.findIndex(s => s.key === progress.step));
-  return <><DemoFallbackBanner flags={flags}/><section className="card space-y-5"><p className="eyebrow">02 / Processing</p><h1>Processing documents</h1><p className="text-sm text-slate-500 break-all">{caseId}</p><p className="text-slate-600" role="status">{progress.message}</p><ol className="space-y-4" aria-live="polite">{steps.map((s, i) => <li className="flex gap-4 items-center" key={s.key}><span className={`rounded-full w-10 h-10 flex items-center justify-center ${i <= index ? 'bg-clinical text-white' : 'bg-slate-100'}`}>{i < index ? '?' : i + 1}</span><div><p className="font-semibold">{s.label}</p><p className="text-sm text-slate-500">{error ? 'Paused' : i < index ? 'Complete' : i === index ? 'In progress' : 'Waiting'}</p></div></li>)}</ol>{error && <div role="alert"><p>{error}</p><div className="flex flex-wrap gap-3 mt-4"><button onClick={() => setAttempt(a => a + 1)}>Retry processing</button><Link className="touch-link" to={`/capture/${caseId}/pages`}>Back to pages</Link></div><p className="text-sm mt-3">Your uploaded pages are kept in this case.</p></div>}</section></>;
+  return <><DemoFallbackBanner flags={flags}/><section className="card space-y-5"><p className="eyebrow">02 / Processing</p><h1>Processing documents</h1><p className="text-sm text-slate-500 break-all">{caseId}</p><p className="text-slate-600" role="status">{progress.message}</p><ol className="space-y-4" aria-live="polite">{steps.map((s, i) => <li className="flex gap-4 items-center" key={s.key}><span className={`rounded-full w-10 h-10 flex items-center justify-center ${i <= index ? 'bg-clinical text-white' : 'bg-slate-100'}`}>{i < index ? <Icon name="check"/> : i + 1}</span><div><p className="font-semibold">{s.label}</p><p className="text-sm text-slate-500">{error ? 'Paused' : i < index ? 'Complete' : i === index ? 'In progress' : 'Waiting'}</p></div></li>)}</ol>{error && <div role="alert"><p>{error}</p><div className="flex flex-wrap gap-3 mt-4"><button onClick={() => setAttempt(a => a + 1)}>Retry processing</button><Link className="touch-link" to={`/capture/${caseId}/pages`}>Back to pages</Link></div><p className="text-sm mt-3">Your uploaded pages are kept in this case.</p></div>}</section></>;
 }

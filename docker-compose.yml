@@ -12,6 +12,11 @@ services:
     ports:
       - "8000:8000"
     environment:
+      TERMINOLOGY_MCP_URL: http://terminology-mcp:8100/mcp
+      FHIR_VALIDATOR_URL: http://validator:8101/validate
+      CAPTURE_STORAGE_ROOT: /workspace/capture-storage
+      CAPTURE_OUTBOX_DIR: /workspace/capture-storage/outbox
+      KIS_CODING_ROLES: ${KIS_CODING_ROLES:-physician}
       FHIR_BASE_URL: ${FHIR_BASE_URL:-http://fhir:8080/fhir}
       AZURE_DOCINTEL_ENDPOINT: ${AZURE_DOCINTEL_ENDPOINT:-}
       AZURE_DOCINTEL_KEY: ${AZURE_DOCINTEL_KEY:-}
@@ -19,13 +24,41 @@ services:
       AZURE_OPENAI_KEY: ${AZURE_OPENAI_KEY:-}
       AZURE_OPENAI_DEPLOYMENT: ${AZURE_OPENAI_DEPLOYMENT:-gpt-4.1}
       AZURE_OPENAI_API_VERSION: ${AZURE_OPENAI_API_VERSION:-}
+      SECOND_READER_ENABLED: ${SECOND_READER_ENABLED:-false}
+      AZURE_MISTRAL_OCR_ENDPOINT: ${AZURE_MISTRAL_OCR_ENDPOINT:-}
+      AZURE_MISTRAL_OCR_KEY: ${AZURE_MISTRAL_OCR_KEY:-}
+      AZURE_MISTRAL_OCR_DEPLOYMENT: ${AZURE_MISTRAL_OCR_DEPLOYMENT:-}
+      SECOND_READER_TIMEOUT_SECONDS: ${SECOND_READER_TIMEOUT_SECONDS:-20}
       DEMO_FALLBACK: ${DEMO_FALLBACK:-false}
       ICD10GM_DATA_DIR: /workspace/data/icd10gm
     volumes:
+      - capture_storage:/workspace/capture-storage
       - fhir_packages:/root/.fhir/packages
       - ./data/icd10gm:/workspace/data/icd10gm:ro
     depends_on:
       - fhir
+  terminology-mcp:
+    build:
+      context: .
+      dockerfile: services/terminology-mcp/Dockerfile
+    ports:
+      - "127.0.0.1:8100:8100"
+    environment:
+      ICD10GM_DATA_DIR: /workspace/data/icd10gm
+      CLINICAL_DATA_ROOT: /workspace
+    volumes:
+      - ./data/icd10gm:/workspace/data/icd10gm:ro
+  validator:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    command: ["uvicorn", "services.validator.server:app", "--app-dir", "/workspace", "--host", "0.0.0.0", "--port", "8101", "--no-access-log"]
+    volumes:
+      - fhir_packages:/root/.fhir/packages
+    environment:
+      CLINICAL_DATA_ROOT: /workspace
+      FHIR_BASE_URL: ${FHIR_BASE_URL:-http://fhir:8080/fhir}
+
   web:
     build: ./web
     ports:
@@ -34,3 +67,4 @@ services:
       - backend
 volumes:
   fhir_packages:
+  capture_storage:

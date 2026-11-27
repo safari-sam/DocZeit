@@ -12,6 +12,8 @@ from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from fastapi.responses import StreamingResponse
 from .auth import physician, Login, login as shared_login, logout as shared_logout
 from . import auth
+from .intake import stage
+from . import kis_coding
 from .fhir.settings import get_config
 from .fhir.scan_metadata import read_source, transfer_system
 from .pipeline.clients import quiet_sdks
@@ -20,7 +22,7 @@ router = APIRouter(prefix='/workstation', tags=['Receiving workstation'])
 COOKIE = auth.COOKIE
 sessions = auth.sessions
 session_lock = auth.session_lock
-RESOURCE_TYPES = {'Patient','Practitioner','Encounter','Condition','Medication','MedicationStatement','DocumentReference','Binary','Provenance'}
+RESOURCE_TYPES = {'Patient','Practitioner','Encounter','Condition','Medication','MedicationStatement','DocumentReference','Binary','Provenance','Task','Bundle'}
 ID = re.compile(r'^[A-Za-z0-9\-.]{1,64}$')
 
 
@@ -58,6 +60,17 @@ class FhirReader:
             if resource.get('resourceType') != kind: raise HTTPException(502, 'FHIR resource type did not match the request')
             self.cache[key] = resource
         return self.cache[key]
+
+    def update(self,kind,resource_id,resource,version):
+        check_id(resource_id)
+        try:
+            response=self.client.put(self.base+'/'+kind+'/'+resource_id,json=resource,headers={'Content-Type':'application/fhir+json','If-Match':'W/"'+str(version)+'"'})
+            if response.status_code in {409,412}:raise HTTPException(409,'The intake changed. Reload it before saving.')
+            response.raise_for_status()
+            value=response.json();self.cache[kind+'/'+resource_id]=value
+            return value
+        except HTTPException:raise
+        except Exception:raise HTTPException(502,'The FHIR update failed. The intake is still open.') from None
 
     def reference(self, reference, expected):
         value = reference.get('reference', '') if isinstance(reference, dict) else reference
@@ -103,6 +116,12 @@ def session(response: Response):
     return {'id':user.practitioner_id,'name':user.display_name}
 
 
+def document_session():
+    user=auth.current_user()
+    if user.role!='physician':kis_coding.require_coder(user)
+    return user
+
+
 def human_name(resource):
     name = next((n for n in resource.get('name', []) if n.get('use') == 'official'), next(iter(resource.get('name', [])), {}))
     return name.get('text') or ' '.join([*name.get('prefix', []), *name.get('given', []), name.get('family', '')]).strip() or 'Not stated'
@@ -146,7 +165,7 @@ def patient_view(resource, fhir):
 
 
 def documents_for(pid, fhir):
-    return [r for r in fhir.search('DocumentReference', patient=check_id(pid)) if r['resourceType'] == 'DocumentReference']
+    return [r for r in fhir.search('DocumentReference', patient=check_id(pid)) if r['resourceType'] == 'DocumentReference' and stage(r)!='intake']
 
 
 def imports_for(documents, fhir):
@@ -184,7 +203,7 @@ def source_for(resource, imports, fhir):
         for note in resource.get('note',[]):
             legacy = re.fullmatch(r'Source: original external letter, page (\d+)\.',note.get('text',''))
             if legacy: page = int(legacy[1]); break
-    return {'captured_by':imported['captured_by'] if imported else None,'approved_by':imported['approved_by'] if imported else None,'confirmed_by':imported['confirmed_by'] if imported else None,'confirmed_at':imported['confirmed_at'] if imported else None,
+    return {'captured_by':imported['captured_by'] if imported else None,'approved_by':imported['approved_by'] if imported else None,'confirmed_by':imported['confirmed_by'] if imported else None,'confirmed_at':metadata.get('transcription_confirmed_at') or (imported['confirmed_at'] if imported else None),
             'received_at':imported['received_at'] if imported else None,
             'transfer_id':imported['transfer_id'] if imported else None,'document_id':imported['document_id'] if imported else None,
             'page':page, 'quote':metadata.get('quote') if isinstance(metadata.get('quote'),str) else None, 'imported':imported is not None}
@@ -205,7 +224,8 @@ def patients(q: str = '', birth_date: str = '', patient_number: str = '', fhir: 
 @router.get('/patients/{pid}', dependencies=[Depends(session)])
 def patient(pid: str, fhir: FhirReader = Depends(reader)):
     result = patient_view(fhir.read('Patient',pid),fhir)
-    result['counts'] = {kind:len([r for r in fhir.search(kind,patient=pid) if r['resourceType'] == kind]) for kind in ('Condition','MedicationStatement','DocumentReference')}
+    result['counts'] = {kind:len([r for r in fhir.search(kind,patient=pid) if r['resourceType'] == kind and stage(r)!='intake']) for kind in ('Condition','MedicationStatement','DocumentReference')}
+    result['awaiting_coding']=len(intake_tasks(fhir,pid))
     return result
 
 
@@ -215,7 +235,7 @@ def conditions(pid: str, fhir: FhirReader = Depends(reader)):
     imports = imports_for(documents_for(pid,fhir),fhir)
     result = []
     for r in fhir.search('Condition',patient=pid):
-        if r['resourceType'] != 'Condition': continue
+        if r['resourceType'] != 'Condition' or stage(r)=='intake': continue
         code = next((c for c in r.get('code',{}).get('coding',[]) if c.get('system') == get_config()['terminology']['icd_system']),{})
         certainty = next((e.get('valueCoding',{}).get('code') for e in code.get('extension',[]) if e.get('url') == get_config()['extensions']['diagnosis_certainty']),None)
         certainty = certainty or read_source(r).get('certainty')
@@ -231,7 +251,7 @@ def medications(pid: str, fhir: FhirReader = Depends(reader)):
     resources = fhir.search('MedicationStatement',patient=pid,_include='MedicationStatement:medication')
     result = []
     for r in resources:
-        if r['resourceType'] != 'MedicationStatement': continue
+        if r['resourceType'] != 'MedicationStatement' or stage(r)=='intake': continue
         med_id = fhir.reference(r.get('medicationReference',{}),'Medication')
         med = fhir.read('Medication',med_id) if med_id else {}
         code = med.get('code',r.get('medicationCodeableConcept',{}))
@@ -264,7 +284,7 @@ def imports(pid: str, fhir: FhirReader = Depends(reader)):
     return imports_for(documents_for(pid,fhir),fhir)
 
 
-@router.get('/documents/{document_id}/content', dependencies=[Depends(session)])
+@router.get('/documents/{document_id}/content', dependencies=[Depends(document_session)])
 def document_content(document_id: str, fhir: FhirReader = Depends(reader)):
     document = fhir.read('DocumentReference',document_id)
     binary_id = next((fhir.reference(c.get('attachment',{}).get('url',''),'Binary') for c in document.get('content',[]) if fhir.reference(c.get('attachment',{}).get('url',''),'Binary')),None)
@@ -302,3 +322,58 @@ def import_bundle(pid: str, provenance_id: str, fhir: FhirReader = Depends(reade
 def legacy_import_list(fhir: FhirReader = Depends(reader)):
     """Compatibility URL now lists FHIR imports and never accesses capture cases."""
     return [entry for patient in fhir.search('Patient') if patient['resourceType'] == 'Patient' for entry in imports_for(documents_for(patient['id'],fhir),fhir)]
+
+
+def coding_session():
+    user=auth.current_user();kis_coding.require_coder(user)
+    return user
+
+def intake_tasks(fhir,pid=None):
+    return [t for t in fhir.search('Task',status='requested',_sort='-_lastUpdated') if t.get('resourceType')=='Task' and stage(t)=='intake' and (pid is None or fhir.reference(t.get('for',{}),'Patient')==pid)]
+
+@router.get('/intake')
+def intake_worklist(user=Depends(coding_session),fhir:FhirReader=Depends(reader)):
+    result=[]
+    for task in intake_tasks(fhir):
+        task,payload=kis_coding.task_payload(task['id'],fhir)
+        pid=fhir.reference(task.get('for',{}),'Patient')
+        if not pid:continue
+        patient=patient_view(fhir.read('Patient',pid),fhir)
+        result.append({'task_id':task['id'],'patient':patient,'intake_id':payload.intake_id,'document':'Original scanned document','captured_by':payload.captured_by.display_name,'confirmed_by':payload.confirmed_by.display_name,'received_at':task.get('authoredOn') or task.get('meta',{}).get('lastUpdated'),'counts':{kind:sum(i.type==kind and i.review_status in {'confirmed','edited'} for i in payload.items) for kind in ('diagnosis','medication')}})
+    return sorted(result,key=lambda r:r['received_at'] or '',reverse=True)
+
+@router.get('/intake/{task_id}')
+def coding_detail(task_id:str,user=Depends(coding_session),fhir:FhirReader=Depends(reader)):
+    task,payload=kis_coding.task_payload(check_id(task_id),fhir)
+    candidates,proposed,catalogues,message=kis_coding.suggestions(payload) if task['status']!='completed' else ({},{},{},None)
+    document_id=next((fhir.reference(v.get('valueReference',{}),'DocumentReference') for v in task.get('input',[]) if v.get('type',{}).get('text')=='original-document'),None)
+    return {'task_id':task_id,'version':task.get('meta',{}).get('versionId'),'status':task['status'],'patient':payload.patient.model_dump(),'patient_id':fhir.reference(task.get('for',{}),'Patient'),'captured_by':payload.captured_by.display_name,'confirmed_by':payload.confirmed_by.display_name,'document_id':document_id,'document_date':payload.document_date,'metrics':payload.metrics,'items':[i.model_dump(mode='json') for i in payload.items if i.review_status in {'confirmed','edited'}],'choices':kis_coding.choices_from(task),'candidates':candidates,'suggestions':proposed,'catalogues':catalogues,'message':message}
+
+@router.put('/intake/{task_id}/codes')
+def coding_save(task_id:str,body:kis_coding.CodesBody,user=Depends(coding_session),fhir:FhirReader=Depends(reader)):
+    task,payload=kis_coding.task_payload(check_id(task_id),fhir)
+    choices=kis_coding.save_choices(task,payload,body,fhir)
+    return {'choices':choices,'version':fhir.read('Task',task_id).get('meta',{}).get('versionId')}
+
+@router.get('/intake/{task_id}/search')
+def coding_search(task_id:str,item_id:str,text:str='',user=Depends(coding_session),fhir:FhirReader=Depends(reader)):
+    task,payload=kis_coding.task_payload(check_id(task_id),fhir)
+    item=next((i for i in payload.items if i.id==item_id and i.review_status in {'confirmed','edited'}),None)
+    if not item or len(text)>500:raise HTTPException(422,'Invalid coding search')
+    from .pipeline.masking import Masker
+    query=Masker({**payload.patient.model_dump(),'id':payload.patient.patient_number}).mask(text)
+    tool,args=('search_icd10gm',{'text':query,'limit':5}) if item.type=='diagnosis' else ('lookup_atc',{'substance_or_brand':query[:200]})
+    try:return kis_coding.terminology.batch([(tool,args)])[0]
+    except Exception:raise HTTPException(503,'Terminology MCP is unavailable') from None
+
+@router.post('/intake/{task_id}/validate')
+def coding_validate(task_id:str,body:kis_coding.EmptyBody,user=Depends(coding_session),fhir:FhirReader=Depends(reader)):
+    task,payload=kis_coding.task_payload(check_id(task_id),fhir)
+    kis_coding.check_version(task,body.version)
+    return kis_coding.compatibility(task,payload,user,fhir)
+
+@router.post('/intake/{task_id}/finalise')
+def coding_finalise(task_id:str,body:kis_coding.EmptyBody,user=Depends(coding_session),fhir:FhirReader=Depends(reader)):
+    task,payload=kis_coding.task_payload(check_id(task_id),fhir)
+    kis_coding.check_version(task,body.version)
+    return kis_coding.finalise(task,payload,user,fhir)

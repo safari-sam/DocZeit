@@ -1,6 +1,7 @@
 """Shared scanner/workstation sessions. Passive polling never extends idle time."""
 from contextvars import ContextVar
 from datetime import datetime, timedelta, timezone
+import os
 import hmac
 import secrets
 from threading import RLock
@@ -48,7 +49,7 @@ def physician():
     return user
 
 
-def session_response(user,expires): return {**user.model_dump(),'expires_at':expires.isoformat(),'idle_timeout_seconds':IDLE_SECONDS}
+def session_response(user,expires): return {**user.model_dump(),'can_code':user.role in {r.strip() for r in os.getenv('KIS_CODING_ROLES','physician').split(',')},'expires_at':expires.isoformat(),'idle_timeout_seconds':IDLE_SECONDS}
 
 
 @router.post('/login')

@@ -77,13 +77,14 @@ def test_block_flag_blocks_until_item_is_rejected():
 
 def test_transfer_idempotent_and_deletes_uploads(monkeypatch):
     from app.main import fhir_service
+    from app.fhir import client as fhir_client
     from datetime import datetime, timezone
     calls = []
     monkeypatch.setattr(fhir_service, 'validate', lambda bundle: {'errors': {'count': 0}, 'complete': True})
-    def send(bundle):
+    def send(bundle,config):
         calls.append(bundle)
         return {'server_time': datetime.now(timezone.utc), 'created': [{'resourceType': entry['resource']['resourceType'], 'id': str(i)} for i, entry in enumerate(bundle['entry'])]}
-    monkeypatch.setattr(fhir_service, 'send', send)
+    monkeypatch.setattr(fhir_client, 'post_transaction', send)
     case_id = new_case()
     response = client.post(f'/cases/{case_id}/pages', files={'file': ('letter.pdf', (Path(__file__).parents[2] / 'fixtures/letters/letter_clean.pdf').read_bytes(), 'application/pdf')})
     assert response.status_code == 200
@@ -96,8 +97,12 @@ def test_transfer_idempotent_and_deletes_uploads(monkeypatch):
     assert client.post(f'/cases/{case_id}/approve').status_code == 200
     first = client.post(f'/cases/{case_id}/transfer')
     second = client.post(f'/cases/{case_id}/transfer')
-    assert first.status_code == 200
-    assert first.json() == second.json()
+    assert first.status_code == 202
+    assert first.json()['intake_id'] == second.json()['intake_id']
+    import time
+    for _ in range(100):
+        if client.get(f'/cases/{case_id}').json()['delivery_status']=='delivered':break
+        time.sleep(.01)
     assert len(calls) == 1
     assert not folder.exists()
     # The shared physician session sees FHIR imports, never capture-memory cases.
@@ -108,7 +113,9 @@ def test_transfer_idempotent_and_deletes_uploads(monkeypatch):
     assert client.get('/workstation/cases').json() == []
     transferred = client.get(f'/cases/{case_id}').json()
     assert transferred['status'] == 'transferred'
-    assert transferred['version'] == first.json()['version']
+    assert transferred['delivery_status']=='delivered'
+    assert client.post(f'/cases/{case_id}/submit-intake').json()['delivery_status']=='delivered'
+    assert client.get(f'/cases/{case_id}').json()['version']==transferred['version']
     assert client.patch(f'/cases/{case_id}/items/med-1', json={'review_status': 'pending'}).status_code == 409
 
 

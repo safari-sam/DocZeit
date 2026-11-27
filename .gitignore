@@ -9,3 +9,6 @@ tmp/
 data/fhir/
 data/icd10gm/*
 !data/icd10gm/README.md
+
+*.egg-info/
+build/

@@ -8,57 +8,13 @@ from ...pipeline.postprocess import schema_units
 from ..scan_metadata import source_note, transfer_identity, transfer_system
 
 
-def reference(resource_type, system, value):
-    return {'reference': resource_type + '?' + urlencode({'identifier': system + '|' + value}), 'type': resource_type, 'identifier': {'system': system, 'value': value}}
-
-
-def coding(system, code):
-    return {'coding': [{'system': system, 'code': code}]}
-
+from ..r4_base import reference,coding,stated,dosages
 
 def certainty_values(certainty, config):
     extension = {'url': config['extensions']['diagnosis_certainty'], 'valueCoding': {'system': config['terminology']['certainty_system'], 'code': certainty}}
     verification = {'G': 'confirmed', 'V': 'provisional', 'A': 'refuted', 'Z': 'confirmed'}[certainty]
     clinical = None if certainty == 'A' else 'resolved' if certainty == 'Z' else 'active'
     return verification, clinical, extension
-
-
-def stated(field):
-    return field.value if field.state == 'stated' and field.value is not None else None
-
-
-def dosages(item, config):
-    schema, route = stated(item.schema), stated(item.route)
-    if not schema and item.table_dosage:
-        doses=[]
-        for intake in item.table_dosage:
-            value={'½':.5,'¼':.25,'¾':.75}.get(intake.value)
-            if value is None:value=float(Fraction(intake.value.replace(',','.')))
-            if value<=0:continue
-            dose={'timing':{'repeat':{'when':[intake.when]}},'doseAndRate':[{'doseQuantity':{'value':value,'system':'http://unitsofmeasure.org','code':'1','unit':stated(item.dose_form) or 'unit'}}]}
-            if route:dose['route']={'text':route}
-            doses.append(dose)
-        if doses:return doses
-    if schema is None and route is None: return []
-    units, _ = schema_units(schema)
-    result = []
-    if units and stated(item.units_per_intake) == schema:
-        parts = schema.split('-')
-        numbers = {'½': .5, '¼': .25, '¾': .75}
-        for index, part in enumerate(parts):
-            part = part.strip()
-            value = numbers[part] if part in numbers else float(Fraction(part.replace(',', '.')))
-            if value <= 0: continue
-            dose = {'text': schema, 'timing': {'repeat': {'when': [['MORN', 'NOON', 'EVE', 'NIGHT'][index]]}},
-                    'doseAndRate': [{'doseQuantity': {'value': value, 'system': 'http://unitsofmeasure.org', 'code': '1', 'unit': stated(item.dose_form) or 'unit'}}]}
-            if route: dose['route'] = {'text': route}
-            result.append(dose)
-    if not result:
-        dose = {}
-        if schema: dose['text'] = schema
-        if route: dose['route'] = {'text': route}
-        if dose: result.append(dose)
-    return result
 
 
 def build_bundle(case, config):
@@ -94,7 +50,8 @@ def build_bundle(case, config):
             code = {'text': stated(item.text)} if stated(item.text) else {'extension': [{'url': config['extensions']['data_absent_reason'], 'valueCode': 'unknown'}]}
             verification, clinical, extension = certainty_values(item.certainty, config)
             if item.icd.code:
-                if not validate_icd10gm(item.icd.code): raise ValueError('Unverified ICD code cannot be exported')
+                if case.confirmed_codes is None and not validate_icd10gm(item.icd.code): raise ValueError('Unverified ICD code cannot be exported')
+                if case.confirmed_codes is not None and case.confirmed_codes.get(item.id)!=item.icd.code:raise ValueError('Code was not confirmed through KIS terminology validation')
                 code['coding'] = [{'system': terms['icd_system'], 'version': item.icd.catalogue_version, 'code': item.icd.code, 'display': item.icd.display, 'extension': [extension]}]
             content = {'code': code, 'subject': patient, 'encounter': encounter, 'recordedDate': timestamp, 'recorder': practitioner,
                        'verificationStatus': coding('http://terminology.hl7.org/CodeSystem/condition-ver-status', verification),
@@ -105,7 +62,7 @@ def build_bundle(case, config):
             name, strength = stated(item.name), stated(item.strength)
             text = ' '.join(value for value in (name, strength) if value)
             med_code = {'text': text} if text else {'extension': [{'url': config['extensions']['data_absent_reason'], 'valueCode': 'unknown'}]}
-            atc = get_atc(name)
+            atc = get_atc(name) if case.confirmed_codes is None else {'code':case.confirmed_codes[item.id]} if case.confirmed_codes.get(item.id) else None
             if atc: med_code['coding'] = [{'system': terms['atc_system'], 'version': terms['atc_version'], 'code': atc['code']}]
             medication = {'code': med_code, 'status': 'active'}
             if stated(item.dose_form): medication['form'] = {'text': stated(item.dose_form)}

@@ -11,7 +11,7 @@ class Model(BaseModel):
 class User(Model):
     username: str
     display_name: str
-    role: Literal['mfa','physician']
+    role: Literal['mfa','physician','coder']
     practitioner_id: str
 
 
@@ -173,6 +173,27 @@ class ProcessingState(Model):
     message: str
 
 
+class ReaderFinding(Model):
+    id: str
+    page: int
+    item_id: str | None = None
+    kind: Literal['disagreement','unverified','possible_missed']
+    field: str
+    first: str | None = None
+    second: str | None = None
+    quote: str = ''
+
+
+class SecondReader(Model):
+    status: Literal['disabled','checking','complete','partial','unavailable'] = 'disabled'
+    findings: list[ReaderFinding] = Field(default_factory=list)
+    checked_item_ids: list[str] = Field(default_factory=list)
+    message: str | None = None
+    completed_at: datetime | None = None
+    late: bool = False
+    duration_ms: float | None = None
+
+
 class Case(Model):
     id: str
     patient_id: str
@@ -204,6 +225,12 @@ class Case(Model):
     section_headings: list[str] = Field(default_factory=list)
     review_completed_at: datetime | None = None
     validation: dict | None = None
+    metrics: dict[str,float | None] = Field(default_factory=lambda:dict.fromkeys(('ocr','identity','masking','extraction','grounding','second_reader','send')))
+    intake_id: str | None = None
+    delivery_status: Literal['sending','delivered','failed'] | None = None
+    delivery_error: str | None = None
+    delivery_attempts: int = 0
+    second_reader: SecondReader = Field(default_factory=SecondReader)
     document_date: str | None = None
     transfer_state: Literal['sending','failed'] | None = None
     transfer_error: str | None = None
@@ -220,6 +247,7 @@ class ItemPatch(Model):
 
 class ConfirmAllRequest(Model):
     item_ids: list[str]
+    handwriting_reviewed: bool = False
 
 
 class ConfirmAllResult(Model):
