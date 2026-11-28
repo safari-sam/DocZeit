@@ -4,7 +4,6 @@
 
 DocZeit is a hackathon prototype that turns photographed clinical documents into source-linked, clinician-reviewed FHIR data. It combines continuous phone scanning, background extraction and a separate hospital coding workflow to demonstrate how paper information can enter existing clinical infrastructure with fewer repeated steps.
 
-## For the hackathon jury
 
 ### The problem and our approach
 
@@ -66,13 +65,13 @@ Server-enforced roles distinguish assistant capture from physician review and co
 
 The seeded PIN accounts, local storage/server configuration and HAPI deployment are **demo infrastructure**. This prototype makes no claim of production security certification, GDPR certification, gematik certification or connection to TUM systems. Real deployment requires institution-approved authentication/SSO, access policies, provider agreements, retention controls, encryption and operational review.
 
-### Connector roadmap: planned, not yet implemented
+### Connector roadmap: planned
 
 The current ISiK adapter, FHIR client, delivery queue and MCP tools provide starting points for hospital connectors. Next steps are a configurable hospital endpoint/authentication setup, a `/metadata` capability check, patient/encounter identifier mapping, and explicit delivery receipts for each target.
 
 A real KIS may expose a different inbox or import workflow from our demonstration Task. Its connector must adapt to that supported workflow. Where direct FHIR import is unavailable, an adapter could use the hospital's existing integration gateway, agreed HL7 v2 messages or a vendor API. Further connectors could provide institutional SSO and approved terminology/medication services. These are roadmap items and require vendor access and testing; standards-valid JSON alone does not guarantee plug-and-play compatibility with every KIS.
 
-### Inspectable evidence for the jury
+### Inspectable evidence
 
 The [demo-proof folder](demo-proof/START-HERE.txt) contains fictional-data artifacts from an end-to-end test:
 
@@ -123,7 +122,6 @@ FHIR_BASE_URL=http://fhir:8080/fhir
 SECOND_READER_ENABLED=false
 ```
 
-Keep `.env` private; Git ignores it. Foundry v1 uses the standard OpenAI Python client, appends `openai/v1/` to the resource root, and sends no api-version. Only a nonempty `AZURE_OPENAI_API_VERSION` selects the legacy AzureOpenAI client. Document Intelligence may share the Foundry resource/key if configured to support it. Credentials never enter the frontend bundle.
 
 For an offline UI demo set `DEMO_FALLBACK=true` and leave Azure credentials blank. This loads fictional sample items instead of extracting your uploaded document, is labelled in the UI, and bypasses both OCR providers. Upload an original fixture PDF anyway so the intake has real source evidence. KIS coding still uses MCP; without Azure, choose catalogue candidates manually or No code.
 
