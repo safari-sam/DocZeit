@@ -61,10 +61,16 @@ def convert_result(result, page_no: int) -> OcrPage:
             else:
                 polygon = []
             append(" | ".join(cell.content for cell in cells), [span for cell in cells for span in spans(cell)], polygon)
-            if headers and all(getattr(cell,'column_span',1) in {None,1} for cell in cells):
-                lines[-1].table_headers=[headers.get(cell.column_index,'') for cell in cells]
-                lines[-1].table_cells=[cell.content for cell in cells]
-    return OcrPage(page_no=page_no, width=page.width or 0, height=page.height or 0, unit=str(page.unit or "unknown"), lines=lines)
+            if all(getattr(cell,'column_span',1) in {None,1} for cell in cells):
+                # Preserve column positions even when OCR omits empty cells. Rows on
+                # continuation pages may have no printed header until context arrives.
+                count=max(getattr(table,'column_count',0) or 0,max((c.column_index for c in table.cells),default=-1)+1)
+                by_column={c.column_index:c.content for c in cells}
+                lines[-1].table_headers=[headers.get(n,'') for n in range(count)] if headers else None
+                lines[-1].table_cells=[by_column.get(n,'') for n in range(count)]
+    confidences=[word.confidence for word in words if word.confidence is not None]
+    return OcrPage(page_no=page_no, width=page.width or 0, height=page.height or 0, unit=str(page.unit or "unknown"), lines=lines,
+                   average_confidence=sum(confidences)/len(confidences) if confidences else 0.0)
 
 
 def read_pages(pages, folder, settings):

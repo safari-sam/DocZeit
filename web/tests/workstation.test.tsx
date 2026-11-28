@@ -5,6 +5,7 @@ import {createMemoryRouter, RouterProvider} from 'react-router';
 import {WorkstationChart, WorkstationLayout, WorkstationLogin, WorkstationPatients} from '../src/Workstation';
 import {workstationApi as api, WorkstationError} from '../src/workstationApi';
 import type {HospitalMedication, ImportSource} from '../src/workstationApi';
+import {setLanguage} from '../src/i18n';
 
 vi.mock('../src/workstationApi', async original => ({...await original<typeof import('../src/workstationApi')>(),workstationApi:{session:vi.fn(),login:vi.fn(),loginDetails:vi.fn(),logout:vi.fn(),patients:vi.fn(),patient:vi.fn(),imports:vi.fn(),medications:vi.fn(),conditions:vi.fn(),documents:vi.fn(),raw:vi.fn(),documentUrl:(id:string,page?:number)=>`/api/workstation/documents/${id}/content${page?`#page=${page}`:''}`,bundleUrl:(pid:string,id:string)=>`/api/workstation/patients/${pid}/imports/${id}/bundle`}}));
 vi.mock('../src/Auth', () => ({useAuth: () => ({user: null, logout: vi.fn()})}));
@@ -81,6 +82,21 @@ it('copies the clinical summary as stored without translating source text',async
   expect(writeText.mock.calls[0][0]).toContain('Ramipril; strength: 5 mg; schema: 1-0-0; route: Not stated');
   expect(writeText.mock.calls[0][0]).toContain('V.a. Diabetes mellitus Typ 2; ICD-10-GM: E11.90');
   expect(screen.getByRole('link',{name:'Download FHIR bundle (JSON)'})).toHaveAttribute('href','/api/workstation/patients/101/imports/901/bundle');
+});
+
+it('localizes workstation controls and copied labels while preserving clinical wording',async()=>{
+  chart();await screen.findByRole('button',{name:'Ramipril'});
+  try{
+    act(()=>setLanguage('de'));
+    expect(screen.getByRole('tab',{name:'Medikationen 1'})).toBeInTheDocument();
+    const writeText=vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator,'clipboard',{configurable:true,value:{writeText}});
+    fireEvent.click(screen.getByRole('button',{name:'Zusammenfassung kopieren'}));
+    await waitFor(()=>expect(writeText).toHaveBeenCalled());
+    expect(writeText.mock.calls[0][0]).toContain('Ramipril; Stärke: 5 mg; Einnahmeschema: 1-0-0');
+    expect(writeText.mock.calls[0][0]).toContain('V.a. Diabetes mellitus Typ 2; ICD-10-GM: E11.90 - German catalogue title');
+    expect(writeText.mock.calls[0][0]).toContain('Verdacht (V)');
+  }finally{act(()=>setLanguage('en'));}
 });
 
 it('returns to login when a polling session expires',async()=>{

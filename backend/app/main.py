@@ -16,8 +16,7 @@ from pydantic import ValidationError
 
 from .config import AzureSettings
 from .models import CaseCreate, Case, ConfirmAllRequest, ConfirmAllResult, EditHistory, ICDSelection, ItemPatch, Page, PageLabelPatch, PageOrder, ProcessingState, TransferAck, SecondReader
-from .pipeline.runner import run as run_pipeline
-from .imaging import crop_jpeg, display_path, rasterize_page
+from .imaging import crop_jpeg, display_path, rasterize_page,render_lock
 from .pipeline.handwriting import handwritten, unclear, acknowledge
 from .pipeline.clients import PipelineError
 from .terminology import get_icd10gm, search_icd10gm, validate_icd10gm
@@ -68,6 +67,14 @@ cases: dict[str, Case] = {}
 uploads: dict[str, Path] = {}
 lock = RLock()
 transfer_locks: dict[str, Lock] = {}
+from .pipeline.page_jobs import PageQueue
+page_queue=PageQueue(cases,lock)
+
+
+def queue_pages(case,force=None,retry_failed=False):
+    settings=AzureSettings.from_env()
+    if not settings.demo_fallback:
+        page_queue.sync(case,uploads.get(case.id),settings,case.patient.model_dump(),force,retry_failed)
 FIXTURE = Path(__file__).resolve().parents[2] / "fixtures" / "sample_extraction.json"
 
 
@@ -263,6 +270,17 @@ def upload_page(case_id: str, file: UploadFile = File(...), label: str | None = 
         filename = f"{uuid4().hex}{suffix}"
         (folder / filename).write_bytes(data)
         case.pages.append(Page(page_no=len(case.pages) + 1, filename=filename, content_type=file.content_type, label=label, uploaded_at=now()))
+        if file.content_type=='application/pdf' and not AzureSettings.from_env().demo_fallback:
+            from .pipeline.documents import expand_pdfs
+            try:
+                expanded,obsolete=expand_pdfs([case.pages[-1]],folder)
+                case.pages[-1:]=expanded
+                for number,page in enumerate(case.pages,1):page.page_no=number
+                for path in obsolete:path.unlink(missing_ok=True)
+            except PipelineError:
+                case.pages.pop();(folder/filename).unlink(missing_ok=True)
+                raise HTTPException(415,'The PDF could not be split into readable pages. Upload an unlocked, valid PDF.') from None
+        queue_pages(case)
         audit(case,'page_uploaded')
         case.version += 1
         return case.model_copy(deep=True)
@@ -281,12 +299,14 @@ def delete_page(case_id: str, page_no: int):
         case = get_case(case_id)
         require_capture(case)
         page = find_page(case, page_no)
-        (uploads[case_id] / page.filename).unlink()
-        if page.content_type == 'application/pdf':
-            display_path(page, uploads[case_id]).unlink(missing_ok=True)
+        with render_lock:
+            (uploads[case_id] / page.filename).unlink()
+            if page.content_type == 'application/pdf':
+                display_path(page, uploads[case_id]).unlink(missing_ok=True)
         case.pages.remove(page)
         for number, remaining in enumerate(case.pages, 1):
             remaining.page_no = number
+        queue_pages(case)
         audit(case,'page_deleted')
         case.version += 1
         return case.model_copy(deep=True)
@@ -303,6 +323,7 @@ def order_pages(case_id: str, body: PageOrder):
         case.pages = [by_number[number] for number in body.order]
         for number, page in enumerate(case.pages, 1):
             page.page_no = number
+        queue_pages(case)
         audit(case,'pages_reordered')
         case.version += 1
         return case.model_copy(deep=True)
@@ -316,6 +337,17 @@ def label_page(case_id: str, page_no: int, body: PageLabelPatch):
         find_page(case, page_no).label = body.label
         audit(case,'page_labeled')
         case.version += 1
+        return case.model_copy(deep=True)
+
+
+@app.post('/cases/{case_id}/pages/{page_no}/retry',response_model=Case)
+def retry_page_job(case_id:str,page_no:int):
+    with lock:
+        case=get_case(case_id);require_capture(case)
+        page=find_page(case,page_no)
+        queue_pages(case,force=page.id)
+        case.version+=1
+        audit(case,'page_processing_retried')
         return case.model_copy(deep=True)
 
 
@@ -358,23 +390,20 @@ def item_crop(case_id: str, item_id: str):
         return Response(content, media_type='image/jpeg', headers={'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff'})
 
 
-def process_background(case_id, pages, folder, settings, patient, actor):
-    reader_marker=None
+def process_background(case_id, actor):
     def publish(**changes):
-        nonlocal reader_marker
         with lock:
-            case = cases[case_id]
+            case = cases.get(case_id)
+            if case is None or case.status!='processing':return
             for key, value in changes.items():
                 setattr(case, key, value)
-                if key=='second_reader':reader_marker=value
             case.version += 1
             if changes.get('status') in {'review','capturing'}: audit(case,'processing_completed' if changes['status']=='review' else 'processing_failed',actor)
-    def finish_reader(report):
-        with lock:
-            case=cases.get(case_id)
-            if case is not None and case.second_reader is reader_marker:
-                apply_reader_report(case_id,report,actor)
-    run_pipeline(pages, folder, patient, settings, publish,finish_reader=finish_reader)
+    try:page_queue.finalise(case_id,publish)
+    except PipelineError as exc:
+        publish(status='capturing',final_check='outdated',processing=ProcessingState(step='error',message=str(exc)))
+    except Exception:
+        publish(status='capturing',final_check='outdated',processing=ProcessingState(step='error',message='Document checks failed. Your pages are kept; retry processing.'))
 
 
 def apply_reader_report(case_id,report,actor):
@@ -428,6 +457,9 @@ def process(case_id: str, background_tasks: BackgroundTasks):
                                            "processing": {'step': 'done', 'message': 'Demo fallback data - not extracted from your pages'}})
             cases[case_id] = updated
             return updated.model_copy(deep=True)
+        queue_pages(case,retry_failed=bool(case.processing and case.processing.step=='error'))
+        if not case.pages:raise HTTPException(409,'Add at least one page before processing.')
+        case.final_check='checking'
         case.second_reader = SecondReader()
         case.status = 'processing'
         case.items = []
@@ -439,9 +471,9 @@ def process(case_id: str, background_tasks: BackgroundTasks):
         case.identity_confirmed_at = None
         case.identity_confirmed_by = None
         case.section_headings = []
-        case.processing = ProcessingState(step='reading', message='Reading uploaded pages with Document Intelligence.')
+        case.processing = ProcessingState(step='reading', message='Waiting for unfinished page jobs, then checking the document.')
         case.version += 1
-        background_tasks.add_task(process_background, case_id, [page.model_copy(deep=True) for page in case.pages], uploads.get(case_id), settings, case.patient.model_dump(), current_user())
+        background_tasks.add_task(process_background, case_id, current_user())
         return case.model_copy(deep=True)
 
 
@@ -475,6 +507,8 @@ def confirm_printed_values(item):
         if isinstance(field,FieldValue) and field.state=='unreadable' and 'warn:low_ocr_confidence' in item.flags:
             if field.value is None:field.state='not_stated'
             elif collapsed(field.value) in collapsed(item.source.quote):field.state='stated'
+    from .pipeline.dates import refresh_date
+    refresh_date(item)
 
 
 @app.post('/cases/{case_id}/identity/confirm', response_model=Case)
@@ -534,13 +568,17 @@ def patch_item(case_id: str, item_id: str, patch: ItemPatch):
         case = get_case(case_id)
         require_review(case)
         item = find_item(case, item_id)
-        if handwritten(item) and patch.review_status in {'confirmed','edited'} and not patch.editor_save:
+        if patch.source_reviewed and (patch.review_status!='confirmed' or patch.fields or patch.editor_save):
+            raise HTTPException(422,'Source acknowledgment confirms the existing item without changing its fields')
+        if patch.source_reviewed and not identity_resolved(case):
+            raise HTTPException(409,'Resolve patient identity before confirming items')
+        if handwritten(item) and patch.review_status in {'confirmed','edited'} and not patch.editor_save and not patch.source_reviewed:
             raise HTTPException(409,'Handwritten items require explicit source acknowledgment or editor Save')
         fields = patch.fields or {}
         if patch.editor_save and patch.review_status == 'rejected':
             raise HTTPException(422, 'Use either editor Save or Reject, not both')
         editable = {"name", "strength", "dose_form", "schema", "units_per_intake", "route", "med_status"} if item.type == "medication" else {"text", "certainty", "icd10gm_suggestion", "icd"}
-        editable.add("flags")
+        editable.update({'flags','date_text'})
         if fields.keys() - editable:
             raise HTTPException(422, "Only clinical fields and review flags may be edited; source evidence is immutable")
         if 'icd' in fields:
@@ -553,12 +591,14 @@ def patch_item(case_id: str, item_id: str, patch: ItemPatch):
         manual_blocks = {'block:handwritten_needs_manual_review', 'block:handwritten_unclear', 'block:quote_not_found', 'block:unresolved', 'block:marker_not_in_quote'}
         if 'icd' in fields: manual_blocks.add('block:invalid_icd_code')
         blocks = {flag for flag in item.flags if flag.startswith('block:')}
-        if blocks and patch.review_status != 'rejected' and not patch.editor_save:
+        if blocks and patch.review_status != 'rejected' and not patch.editor_save and not patch.source_reviewed:
             raise HTTPException(409, 'This item requires an explicit editor Save or Reject')
         try:
             updated = type(item).model_validate({**item.model_dump(), **fields})
         except ValidationError:
             raise HTTPException(422, "Invalid clinical field values") from None
+        from .pipeline.dates import ground_date
+        ground_date(updated,case.ocr_pages,reset_warning='date_text' in fields)
         if item.type=='medication' and 'schema' in fields and updated.schema!=item.schema:updated.table_dosage=None
         if handwritten(item) and 'handwritten' not in updated.flags:
             raise HTTPException(409,'The handwriting detection flag is source evidence and cannot be removed')
@@ -583,6 +623,12 @@ def patch_item(case_id: str, item_id: str, patch: ItemPatch):
             updated.flags = [flag for flag in updated.flags if flag not in manual_blocks]
         else:
             updated.review_status = 'edited' if changed else patch.review_status
+        if patch.source_reviewed:
+            # Human acknowledgment does not claim successful machine grounding.
+            # Preserve each original concern as a warning and in the audit history.
+            if handwritten(item):acknowledge(updated)
+            updated.flags=[flag for flag in updated.flags if not flag.startswith('block:')]
+            updated.flags=list(dict.fromkeys(updated.flags+['warn:source_reviewed:'+flag[6:] for flag in item.flags if flag.startswith('block:')]+['warn:source_reviewed']))
         # Reject intentionally retains provenance flags; rejection resolves them for approval.
         if patch.review_status == 'rejected' and not patch.editor_save:
             updated.review_status = 'rejected'
@@ -592,7 +638,7 @@ def patch_item(case_id: str, item_id: str, patch: ItemPatch):
         case.items[case.items.index(item)] = updated
         case.validation = None
         update_review_completion(case)
-        audit(case,'item_reviewed')
+        audit(case,'item_source_acknowledged' if patch.source_reviewed else 'item_reviewed',item_id=item.id)
         case.version += 1
         return case.model_copy(deep=True)
 
@@ -654,6 +700,7 @@ def deliver_intake(case_id):
             receipt.delivery_status='delivered';receipt.status='transferred'
             outbox.save(receipt,folder)  # Persist HAPI acknowledgment before deleting the source.
             current.items=[i for i in current.items if i.review_status in {'confirmed','edited'}]
+            page_queue.discard(case_id)
             current.pages=[];current.ocr_pages=[];current.identity_found_text=None;current.section_headings=[]
             fhir_service.forget_source(case_id)
             if folder and folder.exists():
@@ -717,7 +764,7 @@ def transfer(case_id:str):
 def case_metrics(case_id:str):
     with lock:
         case=get_case(case_id)
-        return {'case_id':case.id,'units':'milliseconds','steps':case.metrics.copy()}
+        return {'case_id':case.id,'units':'milliseconds','steps':case.metrics.copy(),'pages':case.page_metrics.copy()}
 
 
 def reviewed_snapshot(case_id):

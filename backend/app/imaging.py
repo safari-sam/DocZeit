@@ -4,8 +4,10 @@ from math import isfinite
 from uuid import uuid4
 from PIL import Image, ImageOps
 import pymupdf
+from threading import RLock
 
 from .pipeline.clients import PipelineError
+render_lock=RLock()
 
 
 def display_path(page, folder):
@@ -18,11 +20,14 @@ def rasterize_page(page, folder):
         return target
     temporary = folder / f'{uuid4().hex}.rendering.png'
     try:
-        with pymupdf.open(folder / page.filename) as pdf:
-            if len(pdf) != 1 or pdf.is_encrypted:
-                raise ValueError()
-            pdf[0].get_pixmap(dpi=150, alpha=False).save(temporary)
-        temporary.replace(target)
+        # Serialize the local PDF renderer; network OCR/extraction stays concurrent.
+        with render_lock:
+            if target.is_file():return target
+            with pymupdf.open(folder / page.filename) as pdf:
+                if len(pdf) != 1 or pdf.is_encrypted:
+                    raise ValueError()
+                pdf[0].get_pixmap(dpi=150, alpha=False).save(temporary)
+            temporary.replace(target)
         return target
     except Exception:
         temporary.unlink(missing_ok=True)

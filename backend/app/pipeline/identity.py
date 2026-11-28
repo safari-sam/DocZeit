@@ -9,6 +9,28 @@ def name_key(value):
     return sorted(re.findall(r"[^\W\d_]+", value.casefold(), re.UNICODE))
 
 
+def page_identity_notices(text, previous_text, patient):
+    """Advisory only: compare explicit identities, never infer from an absent header."""
+    _,_,_,names=check_identity(text,patient)
+    notices=[]
+    if not names:notices.append('name_missing')
+    def dates(value):
+        found=set()
+        for match in DOB.finditer(value):
+            try:found.add(date(int(match[3]),int(match[2]),int(match[1])).isoformat())
+            except ValueError:pass
+        return found
+    current_dates=dates(text)
+    if not current_dates:notices.append('dob_missing')
+    if previous_text is not None:
+        _,_,_,previous_names=check_identity(previous_text,patient)
+        if names and previous_names and {tuple(name_key(n)) for n in names}!={tuple(name_key(n)) for n in previous_names}:
+            notices.append('name_differs')
+        previous_dates=dates(previous_text)
+        if current_dates and previous_dates and current_dates!=previous_dates:notices.append('dob_differs')
+    return notices
+
+
 def check_identity(text: str, patient: dict):
     names = []
     for match in NAME.finditer(text):

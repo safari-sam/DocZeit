@@ -1,6 +1,8 @@
 # Clinical Capture
 
-A hackathon prototype with two stages: fast document capture and transcription review on a phone, followed by coding and ISiK import at a simulated hospital workstation. English UI; clinical wording, dosage schemas and source quotes stay exactly as documented.
+A hackathon prototype with two stages: fast document capture and transcription review on a phone, followed by coding and ISiK import at a simulated hospital workstation. English/German interface; clinical wording, dosage schemas and source quotes stay exactly as documented.
+
+Choose **English** or **Deutsch** using the language selector on the sign-in page, scanner header or KIS workstation header. Changes apply immediately without resetting the current screen or unsaved fields. Only nonclinical interface preferences (language and optional camera mode) are saved in browser storage. Dates use the selected locale; patient names, extracted clinical text, source quotes, codes and FHIR JSON are never translated. Backend API values remain unchanged. English is the initial default.
 
 ```text
 Phone -> Azure OCR + extraction -> physician transcription review
@@ -8,6 +10,24 @@ Phone -> Azure OCR + extraction -> physician transcription review
 KIS   -> Incoming documents -> terminology MCP + coding review
       -> warm official ISiK validation -> final patient chart
 ```
+
+## Project overview for the hackathon jury
+
+**Clinical Capture (DocZeit)** turns a paper discharge letter into a traceable, reviewable digital handoff. A medical assistant captures pages on a phone; background processing keeps multi-page capture responsive and preserves source evidence for review. The assistant submits a read-only extraction for physician review. A physician confirms the transcription, then completes terminology coding and finalises the record at a separate hospital-workstation view. Capture and coding are deliberately separate: an intake Task can be received without writing unreviewed clinical content into the patient chart.
+
+The prototype connects existing components rather than replacing them: Azure Document Intelligence and GPT-4.1 support extraction; HAPI FHIR is the local receiving server; standard FHIR R4 resources and a configured ISiK adapter demonstrate the KIS handoff; and a local, read-only Model Context Protocol (MCP) server exposes terminology search and validation to the workstation. The durable outbox, idempotent delivery and FHIR Task let the phone hand off quickly while delivery and later coding proceed independently. HAPI is a demo integration target, not a connection to a live hospital.
+
+### Privacy, security and clinical guardrails
+
+- Server-enforced roles separate assistant capture from physician review, approval and coding. Sessions use HTTP-only cookies with a 30-minute inactivity timeout, and case actions are audited with the acting user.
+- Patient selection comes from the case record. A detected identity mismatch blocks the normal review path; only an explicit, audited physician acknowledgment can continue, and document details never overwrite the selected patient.
+- Extracted items retain source evidence for human confirmation, editing or rejection. Optional second-reader findings flag discrepancies but do not silently change clinical values. Coding suggestions are constrained to catalogue candidates, require a human decision, and the complete FHIR transaction cannot be finalised if validation reports errors.
+- Original pages are sent to the configured OCR provider(s); GPT extraction receives locally masked OCR text. MCP receives only locally masked diagnosis wording, drug names or codes—not patient records, source quotes or page images. The received source PDF and FHIR resources are stored in HAPI; local source files are removed after delivery acknowledgment, while the outbox retains retry and receipt data.
+- Seeded PIN accounts and the local HAPI setup are hackathon/demo infrastructure, not production authentication or a live hospital deployment. Real use requires institution-approved identity, transport, storage, vendor integration and operational controls.
+
+### Integration roadmap
+
+The prototype already demonstrates the FHIR R4/ISiK boundary and an MCP terminology connector. The same integration seams could support a hospital-specific KIS/EHR connector, approved medication or terminology services, and identity/SSO or other clinical-system connectors. Those are future integrations, not implemented or connected in this demo; each would need its own authorization, data-minimization, conformance and clinical validation.
 
 ## Install and run locally
 
@@ -91,6 +111,30 @@ The pre-send path uses Pydantic and local safety checks only: identity must be r
 
 A mismatch shows document details alongside the stored patient record. A physician can select the correct patient in a new capture, or explicitly acknowledge the mismatch and continue with the stored record. Document demographics never overwrite that record. The finding, reviewer and acknowledgment remain audited.
 
+### Camera guide and automatic capture
+
+**The normal native phone camera is the default.** The settings gear in the app header (also available at sign-in and in the KIS header) contains **Auto capture (experimental)**, which is off initially. Enable it only when you want to test the camera guide; switch it off to restore native capture. Only this nonclinical preference is remembered on the device. Background processing, review and uploads work the same in either mode.
+
+With that setting enabled, on the phone's HTTPS tunnel URL choose **Capture page** and allow camera access. The in-app camera requests the rear camera with no microphone. Place a flat page on a contrasting background, keep all four edges visible, and hold still. A tracked outline turns green before automatic capture. The detected page is cropped with a safety margin, straightened and fitted to the existing maximum image size; the normal quality check and upload pipeline still run. No preview frames leave the device.
+
+After a shot, briefly lift/remove the page, then position the next one. A page-change/ink-fingerprint guard prevents repeated automatic shots of a static page. The camera stays open as pages upload and start background processing. Choose **Done scanning** to review the page list and press Process. A blur/darkness warning opens the existing Retake/Keep anyway card; upload failures require review and cannot be skipped. The selected patient and early mismatch warning remain visible in the camera; automatic capture pauses on a mismatch until locally acknowledged. That acknowledgment does not resolve the physician's backend identity gate.
+
+The manual shutter and **Auto capture** toggle remain available. Manual capture preserves the full frame, so an uncertain or stale edge estimate cannot trim the source. **Use phone camera instead** opens the original native camera flow if permission, live preview or detection is unavailable. Low-contrast backgrounds, glossy/folded pages, very similar pages or unclear edges may require manual capture. Detection uses conservative browser-side heuristics, not a guarantee of legibility. Camera resolution/focus depend on the device and browser; test on the intended phone. Guide thresholds, stability delay, page-change guard and analysis rate are grouped in `web/src/cameraDetection.ts`.
+
+The camera stops on close, navigation, tab hiding or page exit, including a permission request that resolves after closing. Frames and fingerprints are held in memory only; nothing is written to browser storage. The English/German selector also localizes camera controls and messages. Clinical source review and source highlighting remain unchanged.
+
+### Background page processing
+
+Each completed upload immediately queues its pages for OCR, optional independent Mistral OCR and page extraction. PDF uploads are split into physical pages before queueing. The global queue defaults to three simultaneous page jobs (`PAGE_PIPELINE_CONCURRENCY=3`, bounded to 1–12). Capture stays available while jobs run. Status chips show Queued, Reading, Extracting, Extracted N items or Needs retake, with a processing Retry action for failed jobs. No failed page is silently skipped.
+
+The previous page's last section heading and table headers are supplied as masked **context only: do not extract from context**. This dependency waits for OCR/context readiness, never the previous page's model extraction. Source quotes remain page-local and exact. Sections such as admission and discharge medication remain distinct in review. Page-average OCR confidence below `PAGE_OCR_CONFIDENCE_THRESHOLD=0.8` prompts an early retake; page identity mismatches immediately show a red warning with only the compared name/date.
+
+Retake/delete cancels the old job generation and refreshes dependent extraction. Reorder invalidates the final check and refreshes context-dependent extraction using cached OCR. Already-sent provider calls may finish, but cancelled generations cannot publish results. Stale browser poll responses are rejected by case version. Scan images stay in case temporary storage and browser memory; no browser persistence is added.
+
+**Process** waits for unfinished jobs, then reconciles cached OCR in code without rereading completed pages. Explicit, nonconflicting continued table rows can be joined; ambiguous layouts remain separate for manual review. Duplicates are merged only within the same section and compatible clinical values/status, retaining every source quote and highlight. Every physical source is rechecked. Physician review, identity acknowledgment, handwriting and source blocks still apply. A failed final attempt keeps the pages; an explicit retry reruns failed work, reusing successful OCR where available.
+
+Processing times includes each page's upload-to-done duration and **Wait after Process**; page-work totals are labeled separately because they overlap in wall time. `GET /api/cases/{id}/metrics` returns both step and page timings. Run `python scripts/check_background_pages.py` against the running stack for a fictional two-page live acceptance test; it prints timings/status only.
+
 ### Reliable intake delivery
 
 `POST /cases/{id}/submit-intake` returns HTTP 202 and an `intake_id`. A stable identifier makes repeat requests idempotent. Before acknowledging, the reviewed case is atomically saved to a Docker-volume outbox. PDF assembly and FHIR posting run in the background, with three attempts and exponential backoff (0.5 s, 1 s by default). Delivery state is `sending`, `delivered` or `failed`, with a clear reason and Retry in the summary/transfers flow. The outbox resumes sending work after a backend restart; no accepted intake is silently discarded.
@@ -172,6 +216,10 @@ docker compose exec -T backend python /workspace/scripts/check_mistral.py
 
 Expected: `MISTRAL OCR OK`. Failure prints only HTTP status/fixed category. For 401/403 check access/key; for 404 check full OCR URL and exact deployment name; for 429/timeouts check quota/deadline. Keys stay in `.env`, never chat or Git. Live connectivity requires your deployment credentials.
 
+An Azure resource root URL is also accepted: the app appends `/providers/mistral/azure/ocr` for Azure `services.ai.azure.com` and `cognitiveservices.azure.com` hosts. Explicit full URLs stay unchanged. Up to three pages are checked concurrently within the shared deadline, without delaying the primary review. Unavailable results show a sanitized cause such as `HTTP 401`, `timeout` or `empty_response`. The smoke test checks the first fictional PDF page, matching the pipeline's one-page requests.
+
+Explicit free-text schedules (including weekly instructions) are copied as written into review fields. A missing model field can be recovered only from an exact source table row with an explicit matching column heading. Handwriting warnings retain extracted values for source review; editor Save can confirm them without retyping. Missing route/formulation fields remain Not stated. Source quotes and highlighting remain unchanged.
+
 Mistral starts alongside Azure OCR, never holds up opening review, and has a 20-second total collection deadline (configurable 1-60 seconds), no automatic retry, and three concurrent job slots. Larger documents may be partly checked. The same-page, uniquely matched-row comparison distinguishes disagreement from inability to verify; a value elsewhere on the page is not corroboration. Decimal comma/dot normalization is comparison-only. Side-by-side findings never overwrite values. Possible missed-medication lines are capped hints, not automatically added records. Late findings before approval reopen affected confirmed items; after approval they are labelled late and do not change a transfer. Findings arriving after completed delivery are discarded. Raw secondary Markdown is temporary memory only; the browser gets compact findings, not whole pages.
 
 ## Azure connectivity checks
@@ -215,6 +263,16 @@ The last script requires the live stack and real Azure (fallback off), writes fi
 
 ## Operations and limits
 
+### Structured phone summary and dates
+
+After review, **Review & transfer** shows a summary built locally by code from confirmed/edited items only. Rejected and pending items are excluded. Diagnoses and medications are grouped newest first; stopped medications have their own list. Tap an entry for its source crop or use **Copy summary**. MFA users can open the same confirmed-only summary as a read-only preview.
+
+Patient details and ages use the selected KIS patient. Age at document date is shown only when a complete document date is known. Dates and stay periods keep their source wording; missing item dates use an explicit **date from document** label, or **No date stated**. This display grouping never assigns a clinical onset or medication date. Date fields can be edited or marked Not stated, with edit history. Unsupported dates are dropped with a warning and never block review.
+
+FHIR exports only explicitly grounded item dates: diagnosis onset, medication start for “since”, or end for “stopped”. Year/month precision is preserved without inventing a day. No extra OCR or AI summary request is made.
+
+For a fictional example, upload `fixtures/letters/letter_dates.pdf` to the seeded Erika Mustermann patient, review the items, then open Review & transfer. Regenerate it with `python scripts/make_date_letter.py` (requires ReportLab). With the live stack and Azure configured, `python scripts/check_date_summary.py` checks date extraction, intake delivery and official ISiK validation, then completes a fictional transfer. It prints only checks, counts, timings and IDs.
+
 - Status/logs: `docker compose ps` and `docker compose logs --tail=100 backend terminology-mcp validator fhir web`. Do not paste `.env` or clinical/provider payloads into logs.
 - Update: `docker compose up --build -d`. Restarting backend clears sessions and unfinished pre-send captures; queued/delivered outbox records recover from `capture_storage`.
 - Stop: `docker compose down` preserves named volumes, but **HAPI has no persistent database volume configured**. Received intakes/final records must not be assumed to survive HAPI container removal/recreation. Preserve that server for the demo. Removing `capture_storage` loses pending delivery evidence/receipts.
@@ -222,3 +280,7 @@ The last script requires the live stack and real Azure (fallback off), writes fi
 - Validator warming/unavailable: the Task stays open; wait and retry compatibility/finalisation. The phone can still queue intake.
 - Failed delivery: use Retry; source pages remain until acknowledgment. Review extraction errors return to capture with pages intact.
 - The HTTP PIN accounts and local services are demo infrastructure, not production authentication or a connection to TUM systems. HAPI-only workstation reads prove receipt; no workstation endpoint reads capture case memory.
+
+### Continuous phone scanning
+
+Capture page opens an in-app rear camera that stays open after each photo. Tap the shutter for the next page, then **OK, continue** to process every uploaded page. Auto capture remains experimental and off by default in Settings. Manual capture keeps the full frame and skips automatic edge analysis. Poor-quality photos still require Retake/Keep anyway inside the camera; failed uploads must be resolved before continuing. Close camera returns to the page list without starting processing. If permission or browser support prevents live capture, use **Use phone camera instead**, or upload from gallery/files. Native camera fallback retains the operating system confirmation flow. Camera access requires the HTTPS tunnel URL on a phone.

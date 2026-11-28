@@ -19,9 +19,13 @@ def public_user(username):
 
 
 def seed_all(config):
+    import os
     from .fhir.client import seed_context
+    selected={value.strip() for value in os.getenv('DEMO_PATIENT_IDS','').split(',') if value.strip()}
+    patients=[patient for patient in PATIENTS if not selected or patient['id'] in selected]
+    if not patients:raise ValueError('DEMO_PATIENT_IDS must select a known demo patient')
     for user in USERS.values():
-        context={'practitioner':{'id':user['practitioner_id'],'name':user['display_name']},'patient':PATIENTS[0]}
+        context={'practitioner':{'id':user['practitioner_id'],'name':user['display_name']},'patient':patients[0]}
         seed_context(context,config)
-    for patient in PATIENTS[1:]:
+    for patient in patients[1:]:
         seed_context({'practitioner':{'id':USERS['dr.demo']['practitioner_id'],'name':USERS['dr.demo']['display_name']},'patient':patient},config)

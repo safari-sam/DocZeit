@@ -15,6 +15,16 @@ def transfer_system(config):
 
 def source_note(item):
     data = {'page': item.source.page, 'quote': item.source.quote}
+    if 'warn:source_reviewed' in item.flags:
+        data['source_review_acknowledged']=True
+        data['machine_grounded']=item.grounded
+        data['review_warnings']=[flag for flag in item.flags if flag.startswith('warn:')]
+    if item.sources:data['sources']=[s.model_dump(mode='json') for s in item.sources]
+    if item.section:data['section']=item.section
+    if item.date_text.value:
+        data['date_text']=item.date_text.value
+        if item.parsed_date:data['parsed_date']=item.parsed_date.model_dump(exclude_none=True)
+        if item.date_kind:data['date_kind']=item.date_kind
     if item.type == 'medication':
         data.update(name=item.name.value if item.name.state == 'stated' else None,
                     strength=item.strength.value if item.strength.state == 'stated' else None)

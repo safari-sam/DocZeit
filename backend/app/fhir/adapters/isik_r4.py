@@ -57,6 +57,8 @@ def build_bundle(case, config):
                        'verificationStatus': coding('http://terminology.hl7.org/CodeSystem/condition-ver-status', verification),
                        'evidence': [{'detail': [document]}], 'note': [source_note(item)]}
             if clinical: content['clinicalStatus'] = coding('http://terminology.hl7.org/CodeSystem/condition-clinical', clinical)
+            from ..r4_base import apply_item_date
+            apply_item_date(content,item)
             add('Condition', item.id, content)
         else:
             name, strength = stated(item.name), stated(item.strength)
@@ -74,6 +76,8 @@ def build_bundle(case, config):
                        '_effectiveDateTime': {'extension': [{'url': config['extensions']['data_absent_reason'], 'valueCode': 'unknown'}]}}
             dose = dosages(item, config)
             if dose: content['dosage'] = dose
+            from ..r4_base import apply_item_date
+            apply_item_date(content,item)
             add('MedicationStatement', item.id, content)
     targets = [{'reference': entry['fullUrl']} for entry in entries]
     add('Provenance', 'provenance', {'target': targets, 'recorded': timestamp,

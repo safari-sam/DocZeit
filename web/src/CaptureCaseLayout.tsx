@@ -1,3 +1,4 @@
+import {t,useLanguage} from './i18n';
 import {useEffect, useState} from 'react';
 import {Link, Outlet, useParams} from 'react-router';
 import {useAuth} from './Auth';
@@ -5,7 +6,7 @@ import {api} from './api';
 import {PatientBanner} from './PatientBanner';
 import type {Context} from './types';
 
-export function CaptureCaseLayout() {
+export function CaptureCaseLayout() {useLanguage();
   const {caseId = ''} = useParams();
   const {user} = useAuth();
   const [context, setContext] = useState<Context>();
@@ -20,7 +21,7 @@ export function CaptureCaseLayout() {
     return () => {active = false;};
     // Activity responses replace the session object; they must not remount an open editor.
   }, [caseId, user?.username, user?.role]);
-  if (error) return <section className="card"><h1>Case unavailable</h1><p role="alert">{error}</p><Link className="touch-link" to="/home">Back to home</Link></section>;
-  if (!context) return <p role="status">Loading selected patient...</p>;
+  if (error) return <section className="card"><h1>{t("Case unavailable")}</h1><p role="alert">{t(error)}</p><Link className="touch-link" to="/home">{t("Back to home")}</Link></section>;
+  if (!context) return <p role="status">{t("Loading selected patient...")}</p>;
   return <div className="case-content space-y-5"><PatientBanner context={context}/><Outlet context={context}/></div>;
 }

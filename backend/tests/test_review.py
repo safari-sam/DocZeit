@@ -282,15 +282,44 @@ def test_late_reader_warning_reopens_confirmed_items_without_changing_values():
 
 def test_reader_results_from_an_older_processing_run_are_ignored(monkeypatch):
     import app.main as main
-    from app.models import SecondReader
-    cid,case=reviewed_case();callbacks=[]
-    def pipeline(*args,finish_reader=None):
-        publish=args[-1]
-        publish(second_reader=SecondReader(status='checking'))
-        callbacks.append(finish_reader)
-    monkeypatch.setattr(main,'run_pipeline',pipeline)
-    main.process_background(cid,[],None,None,case.patient.model_dump(),case.created_by)
-    case.second_reader=SecondReader()  # A new process/reset replaces this marker.
+    from app.models import Page
+    from app.pipeline.page_jobs import Job
+    cid,case=reviewed_case()
+    page=Page(page_no=1,filename='fictional.png',content_type='image/png',uploaded_at=case.created_at)
+    case.pages=[page]
+    old=Job(cid,page);new=Job(cid,page)
+    main.page_queue.jobs[(cid,page.id)]=new
+    main.page_queue.cancel(old)
     version=case.version
-    callbacks[0](SecondReader(status='complete'))
+    assert main.page_queue.publish(old,item_count=99,job_status='done') is False
     assert case.second_reader.status=='disabled' and case.version==version
+    assert page.item_count==0
+    main.page_queue.discard(cid)
+
+
+def test_individual_ok_acknowledges_source_concerns_without_editing_or_claiming_grounding():
+    cid,case=reviewed_case()
+    item=case.items[0];item.flags=['handwritten','block:quote_not_found','block:handwritten_unclear'];item.grounded=False
+    original=item.name.model_dump();quote=item.source.model_dump()
+    # Ordinary PATCH and bulk confirmation cannot silently resolve the concern.
+    assert client.patch(f'/cases/{cid}/items/{item.id}',json={'review_status':'confirmed'}).status_code==409
+    response=client.patch(f'/cases/{cid}/items/{item.id}',json={'review_status':'confirmed','source_reviewed':True})
+    assert response.status_code==200
+    updated=case.items[0]
+    assert updated.review_status=='confirmed' and updated.name.model_dump()==original
+    assert updated.source.model_dump()==quote and updated.grounded is False
+    assert not any(f.startswith('block:') for f in updated.flags)
+    assert 'warn:source_reviewed:quote_not_found' in updated.flags
+    assert 'warn:source_reviewed:handwritten_unclear' in updated.flags
+    from app.fhir.scan_metadata import source_note,read_source
+    metadata=read_source({'note':[source_note(updated)]})
+    assert metadata['source_review_acknowledged'] and metadata['machine_grounded'] is False
+    assert 'warn:source_reviewed:quote_not_found' in metadata['review_warnings']
+    assert any(h.field=='flags' and 'block:quote_not_found' in h.old_value for h in updated.edit_history)
+    assert case.audit_log[-1]['action']=='item_source_acknowledged'
+    assert client.patch(f'/cases/{cid}/items/{item.id}',json={'review_status':'confirmed','source_reviewed':True,'fields':{'name':{'value':'changed','state':'stated'}}}).status_code==422
+
+
+def test_individual_ok_still_requires_patient_identity_and_authenticated_review():
+    cid,case=reviewed_case('not_found');item=case.items[0]
+    assert client.patch(f'/cases/{cid}/items/{item.id}',json={'review_status':'confirmed','source_reviewed':True}).status_code==409

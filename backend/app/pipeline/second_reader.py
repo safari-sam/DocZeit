@@ -18,6 +18,12 @@ class ReaderSettings:
     deployment: str = ''
     timeout: float = 20
 
+    def request_endpoint(self):
+        url=urlsplit(self.endpoint)
+        if url.path in ('','/') and url.hostname and url.hostname.endswith(('.services.ai.azure.com','.cognitiveservices.azure.com')):
+            return self.endpoint.rstrip('/')+'/providers/mistral/azure/ocr'
+        return self.endpoint
+
     @classmethod
     def from_env(cls):
         try: timeout=max(1,min(60,float(os.getenv('SECOND_READER_TIMEOUT_SECONDS','20'))))
@@ -38,9 +44,12 @@ def read_page(content, content_type, settings, timeout=None):
     kind='document_url' if content_type=='application/pdf' else 'image_url'
     payload={'model':settings.deployment,'document':{'type':kind,kind:f'data:{content_type};base64,{encoded}'},'include_image_base64':False}
     with httpx.Client(timeout=httpx.Timeout(timeout or settings.timeout,connect=min(5,timeout or settings.timeout)),follow_redirects=False) as client:
-        response=client.post(settings.endpoint,headers={'Authorization':f'Bearer {settings.key}'},json=payload)
+        response=client.post(settings.request_endpoint(),headers={'Authorization':f'Bearer {settings.key}'},json=payload)
         response.raise_for_status()
-        result=response.json()
+        if not response.content.strip():raise ValueError('empty_response')
+        try:result=response.json()
+        except ValueError:raise ValueError('invalid_response') from None
+    if not isinstance(result,dict):raise ValueError('invalid_response')
     pages=result.get('pages')
     if not isinstance(pages,list) or len(pages)!=1:raise ValueError('unexpected_page_count')
     page=pages[0]
@@ -57,21 +66,30 @@ def read_page(content, content_type, settings, timeout=None):
 class ReaderJob:
     def __init__(self,pages,folder,settings):
         self.started=time.perf_counter();self.finished=None;self.settings=settings;self.deadline=time.monotonic()+settings.timeout
-        self.done=Event();self.lock=Lock();self.texts={};self.expected=len(pages);self.closed=False
+        self.done=Event();self.lock=Lock();self.texts={};self.failures=set();self.expected=len(pages);self.closed=False
         def work():
-            acquired=REQUEST_SLOTS.acquire(timeout=max(0,self.deadline-time.monotonic()))
-            if not acquired:self.finished=time.perf_counter();self.done.set();return
-            try:
-                for page in pages:
+            from concurrent.futures import ThreadPoolExecutor
+            def page_work(page):
+                acquired=REQUEST_SLOTS.acquire(timeout=max(0,self.deadline-time.monotonic()))
+                if not acquired:
+                    with self.lock:self.failures.add('timeout')
+                    return
+                try:
                     remaining=self.deadline-time.monotonic()
-                    if remaining<=0:break
-                    try:
-                        text=read_page((folder/page.filename).read_bytes(),page.content_type,settings,remaining)
-                        with self.lock:
-                            if not self.closed and time.monotonic()<=self.deadline:self.texts[page.page_no]=text
-                    except Exception:pass  # Never expose provider bodies, URLs, keys or document content.
+                    if remaining<=0:
+                        with self.lock:self.failures.add('timeout')
+                        return
+                    text=read_page((folder/page.filename).read_bytes(),page.content_type,settings,remaining)
+                    with self.lock:
+                        if not self.closed and time.monotonic()<=self.deadline:self.texts[page.page_no]=text
+                except Exception as exc:
+                    code='HTTP '+str(exc.response.status_code) if isinstance(exc,httpx.HTTPStatusError) else 'timeout' if isinstance(exc,httpx.TimeoutException) else str(exc) if isinstance(exc,ValueError) and str(exc) in {'empty_response','invalid_response','unexpected_page_count','empty_ocr','response_too_large'} else 'request_failed'
+                    with self.lock:self.failures.add(code)
+                finally:REQUEST_SLOTS.release()
+            try:
+                with ThreadPoolExecutor(max_workers=min(3,max(1,len(pages)))) as pool:
+                    list(pool.map(page_work,pages))
             finally:
-                REQUEST_SLOTS.release()
                 self.finished=time.perf_counter()
                 self.done.set()
         Thread(target=work,daemon=True).start()
@@ -83,6 +101,18 @@ class ReaderJob:
             result=dict(self.texts)
             self.texts.clear()
             return result
+
+    def failure_message(self):
+        with self.lock:codes=sorted(self.failures)
+        reason=', '.join(codes) if codes else 'timeout'
+        return 'Second reader could not check every page ('+reason+'). Review can continue using the source.'
+
+    def cancel(self):
+        # An HTTP request already sent cannot be recalled; fence its result and
+        # prevent queued page calls. No cancelled OCR text is retained.
+        with self.lock:
+            self.closed=True;self.texts.clear();self.deadline=min(self.deadline,time.monotonic())
+        self.done.set()
 
 
 def start(pages,folder):

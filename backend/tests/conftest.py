@@ -22,3 +22,6 @@ def isolate_delivery_storage(monkeypatch,tmp_path):
     capture=tmp_path/'capture';capture.mkdir()
     monkeypatch.setenv('CAPTURE_STORAGE_ROOT',str(capture))
     monkeypatch.setenv('CAPTURE_OUTBOX_DIR',str(capture/'outbox'))
+    yield
+    from app.main import page_queue
+    for cid in {key[0] for key in list(page_queue.jobs)}:page_queue.discard(cid)

@@ -1,7 +1,7 @@
 from datetime import date, datetime, timezone
 from uuid import UUID, uuid4
 from typing import Annotated, Any, Literal
-from pydantic import BaseModel, Field, ConfigDict, field_validator
+from pydantic import BaseModel, Field, ConfigDict, field_validator,model_validator
 
 
 class Model(BaseModel):
@@ -71,6 +71,18 @@ class EditHistory(Model):
     by: str
 
 
+class PartialDate(Model):
+    year:int=Field(ge=1,le=9999)
+    month:int|None=Field(default=None,ge=1,le=12)
+    day:int|None=Field(default=None,ge=1,le=31)
+
+    @model_validator(mode='after')
+    def valid(self):
+        if self.day is not None and self.month is None:raise ValueError('Day requires a month')
+        date(self.year,self.month or 1,self.day or 1)  # Validate only; missing precision is never stored as 1.
+        return self
+
+
 class ReviewItem(Model):
     id: str
     source: SourceRef
@@ -80,6 +92,12 @@ class ReviewItem(Model):
     review_status: Literal["pending", "confirmed", "edited", "rejected"] = "pending"
     edit_history: list[EditHistory] = Field(default_factory=list)
     rejection_reason: str | None = None
+    sources: list[SourceRef] = Field(default_factory=list)
+    section: str | None = None
+    date_text:FieldValue=Field(default_factory=lambda:FieldValue(value=None,state='not_stated'))
+    parsed_date:PartialDate|None=None
+    date_kind:Literal['since','stopped','event']|None=None
+    source_line_ids:list[str]=Field(default_factory=list)
 
 
 class TableDose(Model):
@@ -130,6 +148,16 @@ class Page(Model):
     content_type: Literal["image/jpeg", "image/png", "application/pdf"]
     label: str | None = None
     uploaded_at: datetime
+    id: str = Field(default_factory=lambda:uuid4().hex)
+    job_status: Literal['queued','reading','extracting','done','failed','outdated'] = 'queued'
+    item_count: int = 0
+    ocr_confidence: float | None = None
+    needs_retake: bool = False
+    identity_check: Literal['match','mismatch','not_found'] | None = None
+    identity_display: str | None = None
+    identity_notices: list[Literal['name_missing','dob_missing','name_differs','dob_differs']] = Field(default_factory=list)
+    job_error: str | None = None
+    upload_to_done_ms: float | None = None
 
 
 class PageLabelPatch(Model):
@@ -158,6 +186,7 @@ class OcrLine(Model):
     handwritten: bool = False
     table_headers: list[str] | None = None
     table_cells: list[str] | None = None
+    context_headers: bool = False
 
 
 class OcrPage(Model):
@@ -166,6 +195,7 @@ class OcrPage(Model):
     height: float
     unit: str
     lines: list[OcrLine]
+    average_confidence: float | None = None
 
 
 class ProcessingState(Model):
@@ -232,16 +262,21 @@ class Case(Model):
     delivery_attempts: int = 0
     second_reader: SecondReader = Field(default_factory=SecondReader)
     document_date: str | None = None
+    document_date_text: str | None = None
+    stay_text: str | None = None
     transfer_state: Literal['sending','failed'] | None = None
     transfer_error: str | None = None
     transfer_audit: list[dict] = Field(default_factory=list)
     processing: ProcessingState | None = None
+    final_check: Literal['outdated','checking','current'] = 'outdated'
+    page_metrics: dict[str,float | None] = Field(default_factory=dict)
 
 
 class ItemPatch(Model):
     review_status: Literal["pending", "confirmed", "edited", "rejected"]
     fields: dict | None = None
     editor_save: bool = False
+    source_reviewed: bool = False
     reason: str | None = Field(default=None, max_length=500)
 
 

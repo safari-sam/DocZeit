@@ -22,9 +22,12 @@ class IntakePayload(Model):
     captured_at:datetime
     confirmed_at:datetime
     document_date:str|None=None
+    document_date_text:str|None=None
+    stay_text:str|None=None
     items:list[Item]
     second_reader:SecondReader
     metrics:dict[str,float|None]=Field(default_factory=dict)
+    page_metrics:dict[str,float|None]=Field(default_factory=dict)
     policy_version:str=POLICY_VERSION
 
 
@@ -32,7 +35,7 @@ def identity(case_id):return str(uuid5(NAMESPACE_URL,INTAKE_SYSTEM+'|'+case_id))
 def stage(resource):return next((t.get('code') for t in resource.get('meta',{}).get('tag',[]) if t.get('system')==STAGE_SYSTEM),None)
 def uid(intake_id,part):return 'urn:uuid:'+str(uuid5(NAMESPACE_URL,INTAKE_SYSTEM+'|'+intake_id+'|'+part))
 def payload_from_case(case):
-    return IntakePayload(intake_id=identity(case.id),case_id=case.id,patient=case.patient,captured_by=case.created_by,confirmed_by=case.approved_by or case.reviewed_by,captured_at=case.created_at,confirmed_at=case.approved_at or case.review_completed_at or datetime.now(timezone.utc),document_date=case.document_date,items=case.items,second_reader=case.second_reader,metrics=case.metrics)
+    return IntakePayload(intake_id=identity(case.id),case_id=case.id,patient=case.patient,captured_by=case.created_by,confirmed_by=case.approved_by or case.reviewed_by,captured_at=case.created_at,confirmed_at=case.approved_at or case.review_completed_at or datetime.now(timezone.utc),document_date=case.document_date,document_date_text=case.document_date_text,stay_text=case.stay_text,items=case.items,second_reader=case.second_reader,metrics=case.metrics,page_metrics=case.page_metrics)
 
 
 def build_transaction(payload,pdf,config):
@@ -69,6 +72,8 @@ def build_transaction(payload,pdf,config):
             resource={'resourceType':'MedicationStatement','medicationCodeableConcept':{'text':' '.join(v for v in (item.name.value,item.strength.value) if v) or 'Not stated'},'subject':patient,'context':encounter,'status':{'new':'active','changed':'active','unchanged':'active','stopped':'stopped','unknown':'unknown'}[item.med_status],'note':[source_note(item)],'informationSource':verifier,'derivedFrom':[document]}
             doses=dosages(item,config)
             if doses:resource['dosage']=doses
+        from .fhir.r4_base import apply_item_date
+        apply_item_date(resource,item)
         content.append({'fullUrl':uid(iid,'item-'+item.id),'resource':resource})
     content.append({'fullUrl':uid(iid,'payload'),'resource':{'resourceType':'Parameters','parameter':[{'name':PAYLOAD_NAME,'valueString':payload.model_dump_json()}]}})
     provenance={'resourceType':'Provenance','target':[{'reference':entry['fullUrl']} for entry in content],'recorded':timestamp,'policy':['https://clinical-capture.example/policies/'+payload.policy_version],'activity':{'text':'transcription confirmation'},'agent':[{'type':coding('http://terminology.hl7.org/CodeSystem/provenance-participant-type','enterer'),'who':enterer},{'type':coding('http://terminology.hl7.org/CodeSystem/provenance-participant-type','verifier'),'who':verifier}],'entity':[{'role':'source','what':document}],'reason':[{'text':'Second reader: '+payload.second_reader.status+'; findings: '+str(len(payload.second_reader.findings))}]}

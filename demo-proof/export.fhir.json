@@ -1,0 +1,941 @@
+{
+  "resourceType": "Bundle",
+  "type": "transaction",
+  "identifier": {
+    "system": "https://fhir.example-hospital.de/sid/clinical-capture-bundle",
+    "value": "KIS-b6528077-09dc-5b1b-a362-fc166101432d-v1"
+  },
+  "timestamp": "2026-11-28T09:13:01.431620+00:00",
+  "entry": [
+    {
+      "fullUrl": "urn:uuid:92302160-178c-5c3b-940f-e1f781017b39",
+      "resource": {
+        "resourceType": "Binary",
+        "meta": {
+          "profile": [
+            "http://hl7.org/fhir/StructureDefinition/Binary"
+          ],
+          "tag": [
+            {
+              "system": "https://fhir.example-hospital.de/sid/clinical-capture-item",
+              "code": "KIS-b6528077-09dc-5b1b-a362-fc166101432d-source-binary"
+            },
+            {
+              "system": "https://fhir.example-hospital.de/sid/clinical-capture-bundle/transfer",
+              "code": "9055c84e-0071-5d14-829a-3e8aac001c55"
+            },
+            {
+              "system": "https://clinical-capture.example/fhir/stage",
+              "code": "final"
+            }
+          ]
+        },
+        "contentType": "application/pdf",
+        "securityContext": {
+          "reference": "Patient?identifier=https%3A%2F%2Ffhir.example-hospital.de%2Fsid%2Fpatientennummer%7Cpat-demo-1",
+          "type": "Patient",
+          "identifier": {
+            "system": "https://fhir.example-hospital.de/sid/patientennummer",
+            "value": "pat-demo-1"
+          }
+        },
+        "data": "JVBERi0xLjQKJeLjz9MKMSAwIG9iago8PAovUHJvZHVjZXIgKHB5cGRmKQo+PgplbmRvYmoKMiAwIG9iago8PAovVHlwZSAvUGFnZXMKL0NvdW50IDEKL0tpZHMgWyA0IDAgUiBdCj4+CmVuZG9iagozIDAgb2JqCjw8Ci9UeXBlIC9DYXRhbG9nCi9QYWdlcyAyIDAgUgo+PgplbmRvYmoKNCAwIG9iago8PAovQ29udGVudHMgNSAwIFIKL01lZGlhQm94IFsgMCAwIDU5NS4yNzU2IDg0MS44ODk4IF0KL1Jlc291cmNlcyA8PAovRm9udCA2IDAgUgovUHJvY1NldCBbIC9QREYgL1RleHQgL0ltYWdlQiAvSW1hZ2VDIC9JbWFnZUkgXQo+PgovUm90YXRlIDAKL1RyYW5zIDw8Cj4+Ci9UeXBlIC9QYWdlCi9QYXJlbnQgMiAwIFIKPj4KZW5kb2JqCjUgMCBvYmoKPDwKL0ZpbHRlciBbIC9BU0NJSTg1RGVjb2RlIC9GbGF0ZURlY29kZSBdCi9MZW5ndGggODM1Cj4+CnN0cmVhbQpHYXRVMD8jU0ZOJ1JmLkdnckhOOERYPyRPa1NwOj02UnUhOGtvUV85UixDZiVgJ0tFOWYpR01PIzxGVUw8RlNuJjMtK0EsbV5ZTUYnRVdZcXBXYjo+TnU7M1o6blM2JiFbb0U5WjxOXSwiJSFrPzskcXUzSnUnR1dSUlRSRUchLk9oMi5lOi9PdSozJSRHcDZhIUNbOXBUWFlnXSlFdFs4X2UtW2NPM00hbkVMJVonaHVfbyZtPURQTWhIZDFeKmUjUUdkMlNJXE5EbTkqRW9sLkZwJmhVWV9yZSxXJWFsL0EkOFA1Nk8+a1guMkk0TnNbdWE+UDFVcGJNKyhnXl4jIitiMjE6VUo3TCU0UFA0cnJbOExcalooTTltcWc2MyhHWWBZIjU7SiI2LlE7Oi0sQFMxR2pWbCo2JiRFTVtLP2V1WUA7WjkhSlVZY0I7M0RGdDNDUW9MZSRHMk9OKFhZQ0lRJmNQTmRYYzFgayQ3OGVsaklwZF8yIStuQWVXUDBTK0BIQVczTS5hWk5fSzBXV0c7I0FFYy4ucjstUDEzUDpaSFMhcDkwaztFJk1iQHQvam06SToyYDRcJzFyMktiZT1lXyxZN1w5QSMzTSc0UyxETyJBKE5ONFMzSj5SJSI0dCxsRkNMal1uPipZcTljZCxnLD8jOi5eOzsuYCxCbU1zJicxX1AxNmtWY1w5QkIrVCdzX04pMk5VKD9KWHRVcVNxclNKWE9JVVVpZkVhMHJwbWMsQj9Dc3NYZ0EqQCJBbDRPJVlHcVxwT1dVOXM1XDFWR01cbElZMjNAWDtPPjBcIy5cIT43Xyc8P28iVj0/YSQ3VGhGZ14mSWBuVDtEaSdPJC47cHEsKlpKUD1oK0Y+VCNoQmlSK1I1RGdZJ05WVlI8RlFebCIucCxiaylXcGYucyFtMm4iJmpSLSY6NjkkITY+TWRsUl5EYFs+TCJBOURtZG8hQ2FwYUQ2ZUorODE7YSFXKm86cW9uQyNOLS9ySCs0W25RQDRcbWpgVXJucFxbTjZ0KCZEUSVMVkE7OURKY09hLSwjWUE9W0QoYVMsOys8ZmlGQlZDWGg7MTQxV0BoZnJHXGheQW5QYlgkWn4+CmVuZHN0cmVhbQplbmRvYmoKNiAwIG9iago8PAovRjEgNyAwIFIKL0YyIDggMCBSCj4+CmVuZG9iago3IDAgb2JqCjw8Ci9CYXNlRm9udCAvSGVsdmV0aWNhCi9FbmNvZGluZyAvV2luQW5zaUVuY29kaW5nCi9OYW1lIC9GMQovU3VidHlwZSAvVHlwZTEKL1R5cGUgL0ZvbnQKPj4KZW5kb2JqCjggMCBvYmoKPDwKL0Jhc2VGb250IC9IZWx2ZXRpY2EtQm9sZAovRW5jb2RpbmcgL1dpbkFuc2lFbmNvZGluZwovTmFtZSAvRjIKL1N1YnR5cGUgL1R5cGUxCi9UeXBlIC9Gb250Cj4+CmVuZG9iagp4cmVmCjAgOQowMDAwMDAwMDAwIDY1NTM1IGYgCjAwMDAwMDAwMTUgMDAwMDAgbiAKMDAwMDAwMDA1NCAwMDAwMCBuIAowMDAwMDAwMTEzIDAwMDAwIG4gCjAwMDAwMDAxNjIgMDAwMDAgbiAKMDAwMDAwMDM2MSAwMDAwMCBuIAowMDAwMDAxMjg3IDAwMDAwIG4gCjAwMDAwMDEzMjggMDAwMDAgbiAKMDAwMDAwMTQzNSAwMDAwMCBuIAp0cmFpbGVyCjw8Ci9TaXplIDkKL1Jvb3QgMyAwIFIKL0luZm8gMSAwIFIKPj4Kc3RhcnR4cmVmCjE1NDcKJSVFT0YK"
+      },
+      "request": {
+        "method": "POST",
+        "url": "Binary",
+        "ifNoneExist": "_tag=https%3A%2F%2Ffhir.example-hospital.de%2Fsid%2Fclinical-capture-item%7CKIS-b6528077-09dc-5b1b-a362-fc166101432d-source-binary"
+      }
+    },
+    {
+      "fullUrl": "urn:uuid:69aad57f-c403-51c0-9fd3-64264c858a9c",
+      "resource": {
+        "resourceType": "DocumentReference",
+        "meta": {
+          "profile": [
+            "http://hl7.org/fhir/StructureDefinition/DocumentReference"
+          ],
+          "tag": [
+            {
+              "system": "https://fhir.example-hospital.de/sid/clinical-capture-bundle/transfer",
+              "code": "9055c84e-0071-5d14-829a-3e8aac001c55"
+            },
+            {
+              "system": "https://clinical-capture.example/fhir/stage",
+              "code": "final"
+            }
+          ]
+        },
+        "status": "current",
+        "type": {
+          "text": "external letter"
+        },
+        "subject": {
+          "reference": "Patient?identifier=https%3A%2F%2Ffhir.example-hospital.de%2Fsid%2Fpatientennummer%7Cpat-demo-1",
+          "type": "Patient",
+          "identifier": {
+            "system": "https://fhir.example-hospital.de/sid/patientennummer",
+            "value": "pat-demo-1"
+          }
+        },
+        "date": "2026-11-28T09:13:01.431620+00:00",
+        "author": [
+          {
+            "reference": "Practitioner?identifier=https%3A%2F%2Ffhir.example-hospital.de%2Fsid%2Fmitarbeiter%7Cprac-demo-1",
+            "type": "Practitioner",
+            "identifier": {
+              "system": "https://fhir.example-hospital.de/sid/mitarbeiter",
+              "value": "prac-demo-1"
+            }
+          }
+        ],
+        "context": {
+          "encounter": [
+            {
+              "reference": "Encounter?identifier=https%3A%2F%2Ffhir.example-hospital.de%2Fsid%2Ffallnummer%7CFALL-26-0001",
+              "type": "Encounter",
+              "identifier": {
+                "system": "https://fhir.example-hospital.de/sid/fallnummer",
+                "value": "FALL-26-0001"
+              }
+            }
+          ]
+        },
+        "content": [
+          {
+            "attachment": {
+              "contentType": "application/pdf",
+              "url": "urn:uuid:92302160-178c-5c3b-940f-e1f781017b39",
+              "title": "Original external letter",
+              "size": 1803
+            }
+          }
+        ],
+        "identifier": [
+          {
+            "system": "https://fhir.example-hospital.de/sid/clinical-capture-item",
+            "value": "KIS-b6528077-09dc-5b1b-a362-fc166101432d-source-document"
+          }
+        ]
+      },
+      "request": {
+        "method": "POST",
+        "url": "DocumentReference",
+        "ifNoneExist": "identifier=https%3A%2F%2Ffhir.example-hospital.de%2Fsid%2Fclinical-capture-item%7CKIS-b6528077-09dc-5b1b-a362-fc166101432d-source-document"
+      }
+    },
+    {
+      "fullUrl": "urn:uuid:f8c2debd-4479-5745-a274-f3ac8b2b08e9",
+      "resource": {
+        "resourceType": "Condition",
+        "meta": {
+          "profile": [
+            "https://gematik.de/fhir/isik/StructureDefinition/ISiKDiagnose"
+          ],
+          "tag": [
+            {
+              "system": "https://fhir.example-hospital.de/sid/clinical-capture-bundle/transfer",
+              "code": "9055c84e-0071-5d14-829a-3e8aac001c55"
+            },
+            {
+              "system": "https://clinical-capture.example/fhir/stage",
+              "code": "final"
+            }
+          ]
+        },
+        "code": {
+          "text": "Appendektomie"
+        },
+        "subject": {
+          "reference": "Patient?identifier=https%3A%2F%2Ffhir.example-hospital.de%2Fsid%2Fpatientennummer%7Cpat-demo-1",
+          "type": "Patient",
+          "identifier": {
+            "system": "https://fhir.example-hospital.de/sid/patientennummer",
+            "value": "pat-demo-1"
+          }
+        },
+        "encounter": {
+          "reference": "Encounter?identifier=https%3A%2F%2Ffhir.example-hospital.de%2Fsid%2Ffallnummer%7CFALL-26-0001",
+          "type": "Encounter",
+          "identifier": {
+            "system": "https://fhir.example-hospital.de/sid/fallnummer",
+            "value": "FALL-26-0001"
+          }
+        },
+        "recordedDate": "2026-11-28T09:13:01.431620+00:00",
+        "recorder": {
+          "reference": "Practitioner?identifier=https%3A%2F%2Ffhir.example-hospital.de%2Fsid%2Fmitarbeiter%7Cprac-demo-1",
+          "type": "Practitioner",
+          "identifier": {
+            "system": "https://fhir.example-hospital.de/sid/mitarbeiter",
+            "value": "prac-demo-1"
+          }
+        },
+        "verificationStatus": {
+          "coding": [
+            {
+              "system": "http://terminology.hl7.org/CodeSystem/condition-ver-status",
+              "code": "confirmed"
+            }
+          ]
+        },
+        "evidence": [
+          {
+            "detail": [
+              {
+                "reference": "urn:uuid:69aad57f-c403-51c0-9fd3-64264c858a9c"
+              }
+            ]
+          }
+        ],
+        "note": [
+          {
+            "text": "Clinical Capture source v1: {\"page\": 1, \"quote\": \"Z.n. Appendektomie 1990\", \"sources\": [{\"page\": 1, \"quote\": \"Z.n. Appendektomie 1990\", \"bbox\": [0.07375452268299472, 0.3088625584302176, 0.2877575962923075, 0.324392582572813]}], \"section\": \"Diagnosen:\", \"date_text\": \"1990\", \"parsed_date\": {\"year\": 1990}, \"date_kind\": \"event\", \"certainty\": \"Z\", \"transcription_confirmed_at\": \"2026-11-28T09:13:01.431620+00:00\", \"transcription_confirmed_by\": \"Dr. Demo Clinician\"}"
+          }
+        ],
+        "clinicalStatus": {
+          "coding": [
+            {
+              "system": "http://terminology.hl7.org/CodeSystem/condition-clinical",
+              "code": "resolved"
+            }
+          ]
+        },
+        "onsetDateTime": "1990",
+        "identifier": [
+          {
+            "system": "https://fhir.example-hospital.de/sid/clinical-capture-item",
+            "value": "KIS-b6528077-09dc-5b1b-a362-fc166101432d-2f47b9967cb54d14bc8f77b8ae7442a4-1"
+          }
+        ]
+      },
+      "request": {
+        "method": "POST",
+        "url": "Condition",
+        "ifNoneExist": "identifier=https%3A%2F%2Ffhir.example-hospital.de%2Fsid%2Fclinical-capture-item%7CKIS-b6528077-09dc-5b1b-a362-fc166101432d-2f47b9967cb54d14bc8f77b8ae7442a4-1"
+      }
+    },
+    {
+      "fullUrl": "urn:uuid:8b2d63cc-d4a2-5885-a043-e523078ba1a5",
+      "resource": {
+        "resourceType": "Condition",
+        "meta": {
+          "profile": [
+            "https://gematik.de/fhir/isik/StructureDefinition/ISiKDiagnose"
+          ],
+          "tag": [
+            {
+              "system": "https://fhir.example-hospital.de/sid/clinical-capture-bundle/transfer",
+              "code": "9055c84e-0071-5d14-829a-3e8aac001c55"
+            },
+            {
+              "system": "https://clinical-capture.example/fhir/stage",
+              "code": "final"
+            }
+          ]
+        },
+        "code": {
+          "text": "Arterielle Hypertonie"
+        },
+        "subject": {
+          "reference": "Patient?identifier=https%3A%2F%2Ffhir.example-hospital.de%2Fsid%2Fpatientennummer%7Cpat-demo-1",
+          "type": "Patient",
+          "identifier": {
+            "system": "https://fhir.example-hospital.de/sid/patientennummer",
+            "value": "pat-demo-1"
+          }
+        },
+        "encounter": {
+          "reference": "Encounter?identifier=https%3A%2F%2Ffhir.example-hospital.de%2Fsid%2Ffallnummer%7CFALL-26-0001",
+          "type": "Encounter",
+          "identifier": {
+            "system": "https://fhir.example-hospital.de/sid/fallnummer",
+            "value": "FALL-26-0001"
+          }
+        },
+        "recordedDate": "2026-11-28T09:13:01.431620+00:00",
+        "recorder": {
+          "reference": "Practitioner?identifier=https%3A%2F%2Ffhir.example-hospital.de%2Fsid%2Fmitarbeiter%7Cprac-demo-1",
+          "type": "Practitioner",
+          "identifier": {
+            "system": "https://fhir.example-hospital.de/sid/mitarbeiter",
+            "value": "prac-demo-1"
+          }
+        },
+        "verificationStatus": {
+          "coding": [
+            {
+              "system": "http://terminology.hl7.org/CodeSystem/condition-ver-status",
+              "code": "confirmed"
+            }
+          ]
+        },
+        "evidence": [
+          {
+            "detail": [
+              {
+                "reference": "urn:uuid:69aad57f-c403-51c0-9fd3-64264c858a9c"
+              }
+            ]
+          }
+        ],
+        "note": [
+          {
+            "text": "Clinical Capture source v1: {\"page\": 1, \"quote\": \"Arterielle Hypertonie seit 2019\", \"sources\": [{\"page\": 1, \"quote\": \"Arterielle Hypertonie seit 2019\", \"bbox\": [0.07382712762739142, 0.33601869766964026, 0.3236002371761517, 0.3517456295053336]}], \"section\": \"Diagnosen:\", \"date_text\": \"seit 2019\", \"parsed_date\": {\"year\": 2019}, \"date_kind\": \"since\", \"certainty\": \"G\", \"transcription_confirmed_at\": \"2026-11-28T09:13:01.431620+00:00\", \"transcription_confirmed_by\": \"Dr. Demo Clinician\"}"
+          }
+        ],
+        "clinicalStatus": {
+          "coding": [
+            {
+              "system": "http://terminology.hl7.org/CodeSystem/condition-clinical",
+              "code": "active"
+            }
+          ]
+        },
+        "onsetDateTime": "2019",
+        "identifier": [
+          {
+            "system": "https://fhir.example-hospital.de/sid/clinical-capture-item",
+            "value": "KIS-b6528077-09dc-5b1b-a362-fc166101432d-2f47b9967cb54d14bc8f77b8ae7442a4-2"
+          }
+        ]
+      },
+      "request": {
+        "method": "POST",
+        "url": "Condition",
+        "ifNoneExist": "identifier=https%3A%2F%2Ffhir.example-hospital.de%2Fsid%2Fclinical-capture-item%7CKIS-b6528077-09dc-5b1b-a362-fc166101432d-2f47b9967cb54d14bc8f77b8ae7442a4-2"
+      }
+    },
+    {
+      "fullUrl": "urn:uuid:199f8699-c905-5f4a-9361-b932ef8d12cb",
+      "resource": {
+        "resourceType": "Condition",
+        "meta": {
+          "profile": [
+            "https://gematik.de/fhir/isik/StructureDefinition/ISiKDiagnose"
+          ],
+          "tag": [
+            {
+              "system": "https://fhir.example-hospital.de/sid/clinical-capture-bundle/transfer",
+              "code": "9055c84e-0071-5d14-829a-3e8aac001c55"
+            },
+            {
+              "system": "https://clinical-capture.example/fhir/stage",
+              "code": "final"
+            }
+          ]
+        },
+        "code": {
+          "text": "Diabetes mellitus Typ 2"
+        },
+        "subject": {
+          "reference": "Patient?identifier=https%3A%2F%2Ffhir.example-hospital.de%2Fsid%2Fpatientennummer%7Cpat-demo-1",
+          "type": "Patient",
+          "identifier": {
+            "system": "https://fhir.example-hospital.de/sid/patientennummer",
+            "value": "pat-demo-1"
+          }
+        },
+        "encounter": {
+          "reference": "Encounter?identifier=https%3A%2F%2Ffhir.example-hospital.de%2Fsid%2Ffallnummer%7CFALL-26-0001",
+          "type": "Encounter",
+          "identifier": {
+            "system": "https://fhir.example-hospital.de/sid/fallnummer",
+            "value": "FALL-26-0001"
+          }
+        },
+        "recordedDate": "2026-11-28T09:13:01.431620+00:00",
+        "recorder": {
+          "reference": "Practitioner?identifier=https%3A%2F%2Ffhir.example-hospital.de%2Fsid%2Fmitarbeiter%7Cprac-demo-1",
+          "type": "Practitioner",
+          "identifier": {
+            "system": "https://fhir.example-hospital.de/sid/mitarbeiter",
+            "value": "prac-demo-1"
+          }
+        },
+        "verificationStatus": {
+          "coding": [
+            {
+              "system": "http://terminology.hl7.org/CodeSystem/condition-ver-status",
+              "code": "provisional"
+            }
+          ]
+        },
+        "evidence": [
+          {
+            "detail": [
+              {
+                "reference": "urn:uuid:69aad57f-c403-51c0-9fd3-64264c858a9c"
+              }
+            ]
+          }
+        ],
+        "note": [
+          {
+            "text": "Clinical Capture source v1: {\"page\": 1, \"quote\": \"V.a. Diabetes mellitus Typ 2\", \"sources\": [{\"page\": 1, \"quote\": \"V.a. Diabetes mellitus Typ 2\", \"bbox\": [0.07397233751618484, 0.3632775713576357, 0.3069253016130399, 0.37938975737547725]}], \"section\": \"Diagnosen:\", \"certainty\": \"V\", \"transcription_confirmed_at\": \"2026-11-28T09:13:01.431620+00:00\", \"transcription_confirmed_by\": \"Dr. Demo Clinician\"}"
+          }
+        ],
+        "clinicalStatus": {
+          "coding": [
+            {
+              "system": "http://terminology.hl7.org/CodeSystem/condition-clinical",
+              "code": "active"
+            }
+          ]
+        },
+        "identifier": [
+          {
+            "system": "https://fhir.example-hospital.de/sid/clinical-capture-item",
+            "value": "KIS-b6528077-09dc-5b1b-a362-fc166101432d-2f47b9967cb54d14bc8f77b8ae7442a4-3"
+          }
+        ]
+      },
+      "request": {
+        "method": "POST",
+        "url": "Condition",
+        "ifNoneExist": "identifier=https%3A%2F%2Ffhir.example-hospital.de%2Fsid%2Fclinical-capture-item%7CKIS-b6528077-09dc-5b1b-a362-fc166101432d-2f47b9967cb54d14bc8f77b8ae7442a4-3"
+      }
+    },
+    {
+      "fullUrl": "urn:uuid:0cb254b0-d8e3-581a-94b2-346589e1404a",
+      "resource": {
+        "resourceType": "Medication",
+        "meta": {
+          "profile": [
+            "https://gematik.de/fhir/isik/StructureDefinition/ISiKMedikament"
+          ],
+          "tag": [
+            {
+              "system": "https://fhir.example-hospital.de/sid/clinical-capture-bundle/transfer",
+              "code": "9055c84e-0071-5d14-829a-3e8aac001c55"
+            },
+            {
+              "system": "https://clinical-capture.example/fhir/stage",
+              "code": "final"
+            }
+          ]
+        },
+        "code": {
+          "text": "Metformin 500 mg"
+        },
+        "status": "active",
+        "identifier": [
+          {
+            "system": "https://fhir.example-hospital.de/sid/clinical-capture-item",
+            "value": "KIS-b6528077-09dc-5b1b-a362-fc166101432d-2f47b9967cb54d14bc8f77b8ae7442a4-4-medication"
+          }
+        ]
+      },
+      "request": {
+        "method": "POST",
+        "url": "Medication",
+        "ifNoneExist": "identifier=https%3A%2F%2Ffhir.example-hospital.de%2Fsid%2Fclinical-capture-item%7CKIS-b6528077-09dc-5b1b-a362-fc166101432d-2f47b9967cb54d14bc8f77b8ae7442a4-4-medication"
+      }
+    },
+    {
+      "fullUrl": "urn:uuid:d67900ee-94e2-55d6-a4f3-ba450c2c46e3",
+      "resource": {
+        "resourceType": "MedicationStatement",
+        "meta": {
+          "profile": [
+            "https://gematik.de/fhir/isik/StructureDefinition/ISiKMedikationsInformation"
+          ],
+          "tag": [
+            {
+              "system": "https://fhir.example-hospital.de/sid/clinical-capture-bundle/transfer",
+              "code": "9055c84e-0071-5d14-829a-3e8aac001c55"
+            },
+            {
+              "system": "https://clinical-capture.example/fhir/stage",
+              "code": "final"
+            }
+          ]
+        },
+        "status": "unknown",
+        "medicationReference": {
+          "reference": "urn:uuid:0cb254b0-d8e3-581a-94b2-346589e1404a"
+        },
+        "subject": {
+          "reference": "Patient?identifier=https%3A%2F%2Ffhir.example-hospital.de%2Fsid%2Fpatientennummer%7Cpat-demo-1",
+          "type": "Patient",
+          "identifier": {
+            "system": "https://fhir.example-hospital.de/sid/patientennummer",
+            "value": "pat-demo-1"
+          }
+        },
+        "context": {
+          "reference": "Encounter?identifier=https%3A%2F%2Ffhir.example-hospital.de%2Fsid%2Ffallnummer%7CFALL-26-0001",
+          "type": "Encounter",
+          "identifier": {
+            "system": "https://fhir.example-hospital.de/sid/fallnummer",
+            "value": "FALL-26-0001"
+          }
+        },
+        "note": [
+          {
+            "text": "Clinical Capture source v1: {\"page\": 1, \"quote\": \"Metformin 500 mg 1-0-1 seit 10/2025\", \"sources\": [{\"page\": 1, \"quote\": \"Metformin 500 mg 1-0-1 seit 10/2025\", \"bbox\": [0.07446847130289573, 0.44127870143657, 0.3792156245840342, 0.4570313168844066]}], \"section\": \"Entlassungsmedikation:\", \"date_text\": \"seit 10/2025\", \"parsed_date\": {\"year\": 2025, \"month\": 10}, \"date_kind\": \"since\", \"name\": \"Metformin\", \"strength\": \"500 mg\", \"transcription_confirmed_at\": \"2026-11-28T09:13:01.431620+00:00\", \"transcription_confirmed_by\": \"Dr. Demo Clinician\"}"
+          }
+        ],
+        "dateAsserted": "2026-11-28T09:13:01.431620+00:00",
+        "informationSource": {
+          "reference": "Practitioner?identifier=https%3A%2F%2Ffhir.example-hospital.de%2Fsid%2Fmitarbeiter%7Cprac-demo-1",
+          "type": "Practitioner",
+          "identifier": {
+            "system": "https://fhir.example-hospital.de/sid/mitarbeiter",
+            "value": "prac-demo-1"
+          }
+        },
+        "derivedFrom": [
+          {
+            "reference": "urn:uuid:69aad57f-c403-51c0-9fd3-64264c858a9c"
+          }
+        ],
+        "dosage": [
+          {
+            "text": "1-0-1",
+            "timing": {
+              "repeat": {
+                "when": [
+                  "MORN"
+                ]
+              }
+            },
+            "doseAndRate": [
+              {
+                "doseQuantity": {
+                  "value": 1.0,
+                  "system": "http://unitsofmeasure.org",
+                  "code": "1",
+                  "unit": "unit"
+                }
+              }
+            ]
+          },
+          {
+            "text": "1-0-1",
+            "timing": {
+              "repeat": {
+                "when": [
+                  "EVE"
+                ]
+              }
+            },
+            "doseAndRate": [
+              {
+                "doseQuantity": {
+                  "value": 1.0,
+                  "system": "http://unitsofmeasure.org",
+                  "code": "1",
+                  "unit": "unit"
+                }
+              }
+            ]
+          }
+        ],
+        "effectivePeriod": {
+          "start": "2025-10"
+        },
+        "identifier": [
+          {
+            "system": "https://fhir.example-hospital.de/sid/clinical-capture-item",
+            "value": "KIS-b6528077-09dc-5b1b-a362-fc166101432d-2f47b9967cb54d14bc8f77b8ae7442a4-4"
+          }
+        ]
+      },
+      "request": {
+        "method": "POST",
+        "url": "MedicationStatement",
+        "ifNoneExist": "identifier=https%3A%2F%2Ffhir.example-hospital.de%2Fsid%2Fclinical-capture-item%7CKIS-b6528077-09dc-5b1b-a362-fc166101432d-2f47b9967cb54d14bc8f77b8ae7442a4-4"
+      }
+    },
+    {
+      "fullUrl": "urn:uuid:4b1f550a-c708-59cf-9ae4-ae297e75f210",
+      "resource": {
+        "resourceType": "Medication",
+        "meta": {
+          "profile": [
+            "https://gematik.de/fhir/isik/StructureDefinition/ISiKMedikament"
+          ],
+          "tag": [
+            {
+              "system": "https://fhir.example-hospital.de/sid/clinical-capture-bundle/transfer",
+              "code": "9055c84e-0071-5d14-829a-3e8aac001c55"
+            },
+            {
+              "system": "https://clinical-capture.example/fhir/stage",
+              "code": "final"
+            }
+          ]
+        },
+        "code": {
+          "text": "Pantoprazol 40 mg"
+        },
+        "status": "active",
+        "identifier": [
+          {
+            "system": "https://fhir.example-hospital.de/sid/clinical-capture-item",
+            "value": "KIS-b6528077-09dc-5b1b-a362-fc166101432d-2f47b9967cb54d14bc8f77b8ae7442a4-5-medication"
+          }
+        ]
+      },
+      "request": {
+        "method": "POST",
+        "url": "Medication",
+        "ifNoneExist": "identifier=https%3A%2F%2Ffhir.example-hospital.de%2Fsid%2Fclinical-capture-item%7CKIS-b6528077-09dc-5b1b-a362-fc166101432d-2f47b9967cb54d14bc8f77b8ae7442a4-5-medication"
+      }
+    },
+    {
+      "fullUrl": "urn:uuid:97f89692-0685-5f3e-94d7-7760c266f794",
+      "resource": {
+        "resourceType": "MedicationStatement",
+        "meta": {
+          "profile": [
+            "https://gematik.de/fhir/isik/StructureDefinition/ISiKMedikationsInformation"
+          ],
+          "tag": [
+            {
+              "system": "https://fhir.example-hospital.de/sid/clinical-capture-bundle/transfer",
+              "code": "9055c84e-0071-5d14-829a-3e8aac001c55"
+            },
+            {
+              "system": "https://clinical-capture.example/fhir/stage",
+              "code": "final"
+            }
+          ]
+        },
+        "status": "stopped",
+        "medicationReference": {
+          "reference": "urn:uuid:4b1f550a-c708-59cf-9ae4-ae297e75f210"
+        },
+        "subject": {
+          "reference": "Patient?identifier=https%3A%2F%2Ffhir.example-hospital.de%2Fsid%2Fpatientennummer%7Cpat-demo-1",
+          "type": "Patient",
+          "identifier": {
+            "system": "https://fhir.example-hospital.de/sid/patientennummer",
+            "value": "pat-demo-1"
+          }
+        },
+        "context": {
+          "reference": "Encounter?identifier=https%3A%2F%2Ffhir.example-hospital.de%2Fsid%2Ffallnummer%7CFALL-26-0001",
+          "type": "Encounter",
+          "identifier": {
+            "system": "https://fhir.example-hospital.de/sid/fallnummer",
+            "value": "FALL-26-0001"
+          }
+        },
+        "note": [
+          {
+            "text": "Clinical Capture source v1: {\"page\": 1, \"quote\": \"Pantoprazol 40 mg abgesetzt am 14.11.2025\", \"sources\": [{\"page\": 1, \"quote\": \"Pantoprazol 40 mg abgesetzt am 14.11.2025\", \"bbox\": [0.07443216883069737, 0.46852045271647, 0.4451530149203161, 0.4850264541205075]}], \"section\": \"Entlassungsmedikation:\", \"date_text\": \"abgesetzt am 14.11.2025\", \"parsed_date\": {\"year\": 2025, \"month\": 11, \"day\": 14}, \"date_kind\": \"stopped\", \"name\": \"Pantoprazol\", \"strength\": \"40 mg\", \"transcription_confirmed_at\": \"2026-11-28T09:13:01.431620+00:00\", \"transcription_confirmed_by\": \"Dr. Demo Clinician\"}"
+          }
+        ],
+        "dateAsserted": "2026-11-28T09:13:01.431620+00:00",
+        "informationSource": {
+          "reference": "Practitioner?identifier=https%3A%2F%2Ffhir.example-hospital.de%2Fsid%2Fmitarbeiter%7Cprac-demo-1",
+          "type": "Practitioner",
+          "identifier": {
+            "system": "https://fhir.example-hospital.de/sid/mitarbeiter",
+            "value": "prac-demo-1"
+          }
+        },
+        "derivedFrom": [
+          {
+            "reference": "urn:uuid:69aad57f-c403-51c0-9fd3-64264c858a9c"
+          }
+        ],
+        "effectivePeriod": {
+          "end": "2025-11-14"
+        },
+        "identifier": [
+          {
+            "system": "https://fhir.example-hospital.de/sid/clinical-capture-item",
+            "value": "KIS-b6528077-09dc-5b1b-a362-fc166101432d-2f47b9967cb54d14bc8f77b8ae7442a4-5"
+          }
+        ]
+      },
+      "request": {
+        "method": "POST",
+        "url": "MedicationStatement",
+        "ifNoneExist": "identifier=https%3A%2F%2Ffhir.example-hospital.de%2Fsid%2Fclinical-capture-item%7CKIS-b6528077-09dc-5b1b-a362-fc166101432d-2f47b9967cb54d14bc8f77b8ae7442a4-5"
+      }
+    },
+    {
+      "fullUrl": "urn:uuid:dba05a69-9d80-58ad-8ec8-678b0a0d3a28",
+      "resource": {
+        "resourceType": "Medication",
+        "meta": {
+          "profile": [
+            "https://gematik.de/fhir/isik/StructureDefinition/ISiKMedikament"
+          ],
+          "tag": [
+            {
+              "system": "https://fhir.example-hospital.de/sid/clinical-capture-bundle/transfer",
+              "code": "9055c84e-0071-5d14-829a-3e8aac001c55"
+            },
+            {
+              "system": "https://clinical-capture.example/fhir/stage",
+              "code": "final"
+            }
+          ]
+        },
+        "code": {
+          "text": "Atorvastatin 20 mg"
+        },
+        "status": "active",
+        "identifier": [
+          {
+            "system": "https://fhir.example-hospital.de/sid/clinical-capture-item",
+            "value": "KIS-b6528077-09dc-5b1b-a362-fc166101432d-2f47b9967cb54d14bc8f77b8ae7442a4-6-medication"
+          }
+        ]
+      },
+      "request": {
+        "method": "POST",
+        "url": "Medication",
+        "ifNoneExist": "identifier=https%3A%2F%2Ffhir.example-hospital.de%2Fsid%2Fclinical-capture-item%7CKIS-b6528077-09dc-5b1b-a362-fc166101432d-2f47b9967cb54d14bc8f77b8ae7442a4-6-medication"
+      }
+    },
+    {
+      "fullUrl": "urn:uuid:4fa01f56-9ef5-5749-be81-ab9d45857f5a",
+      "resource": {
+        "resourceType": "MedicationStatement",
+        "meta": {
+          "profile": [
+            "https://gematik.de/fhir/isik/StructureDefinition/ISiKMedikationsInformation"
+          ],
+          "tag": [
+            {
+              "system": "https://fhir.example-hospital.de/sid/clinical-capture-bundle/transfer",
+              "code": "9055c84e-0071-5d14-829a-3e8aac001c55"
+            },
+            {
+              "system": "https://clinical-capture.example/fhir/stage",
+              "code": "final"
+            }
+          ]
+        },
+        "status": "active",
+        "medicationReference": {
+          "reference": "urn:uuid:dba05a69-9d80-58ad-8ec8-678b0a0d3a28"
+        },
+        "subject": {
+          "reference": "Patient?identifier=https%3A%2F%2Ffhir.example-hospital.de%2Fsid%2Fpatientennummer%7Cpat-demo-1",
+          "type": "Patient",
+          "identifier": {
+            "system": "https://fhir.example-hospital.de/sid/patientennummer",
+            "value": "pat-demo-1"
+          }
+        },
+        "context": {
+          "reference": "Encounter?identifier=https%3A%2F%2Ffhir.example-hospital.de%2Fsid%2Ffallnummer%7CFALL-26-0001",
+          "type": "Encounter",
+          "identifier": {
+            "system": "https://fhir.example-hospital.de/sid/fallnummer",
+            "value": "FALL-26-0001"
+          }
+        },
+        "note": [
+          {
+            "text": "Clinical Capture source v1: {\"page\": 1, \"quote\": \"Atorvastatin 20 mg 0-0-1 unverändert\", \"sources\": [{\"page\": 1, \"quote\": \"Atorvastatin 20 mg 0-0-1 unverändert\", \"bbox\": [0.0740691441087138, 0.49629299864732973, 0.38316049322958895, 0.511831583993973]}], \"section\": \"Entlassungsmedikation:\", \"name\": \"Atorvastatin\", \"strength\": \"20 mg\", \"transcription_confirmed_at\": \"2026-11-28T09:13:01.431620+00:00\", \"transcription_confirmed_by\": \"Dr. Demo Clinician\"}"
+          }
+        ],
+        "dateAsserted": "2026-11-28T09:13:01.431620+00:00",
+        "informationSource": {
+          "reference": "Practitioner?identifier=https%3A%2F%2Ffhir.example-hospital.de%2Fsid%2Fmitarbeiter%7Cprac-demo-1",
+          "type": "Practitioner",
+          "identifier": {
+            "system": "https://fhir.example-hospital.de/sid/mitarbeiter",
+            "value": "prac-demo-1"
+          }
+        },
+        "derivedFrom": [
+          {
+            "reference": "urn:uuid:69aad57f-c403-51c0-9fd3-64264c858a9c"
+          }
+        ],
+        "_effectiveDateTime": {
+          "extension": [
+            {
+              "url": "http://hl7.org/fhir/StructureDefinition/data-absent-reason",
+              "valueCode": "unknown"
+            }
+          ]
+        },
+        "dosage": [
+          {
+            "text": "0-0-1",
+            "timing": {
+              "repeat": {
+                "when": [
+                  "EVE"
+                ]
+              }
+            },
+            "doseAndRate": [
+              {
+                "doseQuantity": {
+                  "value": 1.0,
+                  "system": "http://unitsofmeasure.org",
+                  "code": "1",
+                  "unit": "unit"
+                }
+              }
+            ]
+          }
+        ],
+        "identifier": [
+          {
+            "system": "https://fhir.example-hospital.de/sid/clinical-capture-item",
+            "value": "KIS-b6528077-09dc-5b1b-a362-fc166101432d-2f47b9967cb54d14bc8f77b8ae7442a4-6"
+          }
+        ]
+      },
+      "request": {
+        "method": "POST",
+        "url": "MedicationStatement",
+        "ifNoneExist": "identifier=https%3A%2F%2Ffhir.example-hospital.de%2Fsid%2Fclinical-capture-item%7CKIS-b6528077-09dc-5b1b-a362-fc166101432d-2f47b9967cb54d14bc8f77b8ae7442a4-6"
+      }
+    },
+    {
+      "fullUrl": "urn:uuid:729b1560-fff8-5c44-a0d6-8e9f90519c8a",
+      "resource": {
+        "resourceType": "Provenance",
+        "meta": {
+          "profile": [
+            "http://hl7.org/fhir/StructureDefinition/Provenance"
+          ],
+          "tag": [
+            {
+              "system": "https://fhir.example-hospital.de/sid/clinical-capture-item",
+              "code": "KIS-b6528077-09dc-5b1b-a362-fc166101432d-provenance"
+            },
+            {
+              "system": "https://fhir.example-hospital.de/sid/clinical-capture-bundle/transfer",
+              "code": "9055c84e-0071-5d14-829a-3e8aac001c55"
+            },
+            {
+              "system": "https://clinical-capture.example/fhir/stage",
+              "code": "final"
+            }
+          ]
+        },
+        "target": [
+          {
+            "reference": "urn:uuid:92302160-178c-5c3b-940f-e1f781017b39"
+          },
+          {
+            "reference": "urn:uuid:69aad57f-c403-51c0-9fd3-64264c858a9c"
+          },
+          {
+            "reference": "urn:uuid:f8c2debd-4479-5745-a274-f3ac8b2b08e9"
+          },
+          {
+            "reference": "urn:uuid:8b2d63cc-d4a2-5885-a043-e523078ba1a5"
+          },
+          {
+            "reference": "urn:uuid:199f8699-c905-5f4a-9361-b932ef8d12cb"
+          },
+          {
+            "reference": "urn:uuid:0cb254b0-d8e3-581a-94b2-346589e1404a"
+          },
+          {
+            "reference": "urn:uuid:d67900ee-94e2-55d6-a4f3-ba450c2c46e3"
+          },
+          {
+            "reference": "urn:uuid:4b1f550a-c708-59cf-9ae4-ae297e75f210"
+          },
+          {
+            "reference": "urn:uuid:97f89692-0685-5f3e-94d7-7760c266f794"
+          },
+          {
+            "reference": "urn:uuid:dba05a69-9d80-58ad-8ec8-678b0a0d3a28"
+          },
+          {
+            "reference": "urn:uuid:4fa01f56-9ef5-5749-be81-ab9d45857f5a"
+          }
+        ],
+        "recorded": "2026-11-28T09:50:17.830870+00:00",
+        "activity": {
+          "coding": [
+            {
+              "system": "https://clinical-capture.example/activity",
+              "code": "coding"
+            }
+          ]
+        },
+        "reason": [
+          {
+            "text": "transcription from external document"
+          }
+        ],
+        "agent": [
+          {
+            "type": {
+              "coding": [
+                {
+                  "system": "http://terminology.hl7.org/CodeSystem/provenance-participant-type",
+                  "code": "enterer"
+                }
+              ]
+            },
+            "who": {
+              "reference": "Practitioner?identifier=https%3A%2F%2Ffhir.example-hospital.de%2Fsid%2Fmitarbeiter%7Cprac-demo-1",
+              "type": "Practitioner",
+              "identifier": {
+                "system": "https://fhir.example-hospital.de/sid/mitarbeiter",
+                "value": "prac-demo-1"
+              }
+            }
+          },
+          {
+            "type": {
+              "coding": [
+                {
+                  "system": "http://terminology.hl7.org/CodeSystem/provenance-participant-type",
+                  "code": "verifier"
+                }
+              ]
+            },
+            "who": {
+              "reference": "Practitioner?identifier=https%3A%2F%2Ffhir.example-hospital.de%2Fsid%2Fmitarbeiter%7Cprac-demo-1",
+              "type": "Practitioner",
+              "identifier": {
+                "system": "https://fhir.example-hospital.de/sid/mitarbeiter",
+                "value": "prac-demo-1"
+              }
+            }
+          },
+          {
+            "type": {
+              "text": "coding practitioner"
+            },
+            "who": {
+              "type": "Practitioner",
+              "identifier": {
+                "system": "https://fhir.example-hospital.de/sid/mitarbeiter",
+                "value": "prac-demo-1"
+              },
+              "display": "Dr. Demo Clinician"
+            }
+          }
+        ],
+        "entity": [
+          {
+            "role": "source",
+            "what": {
+              "reference": "urn:uuid:69aad57f-c403-51c0-9fd3-64264c858a9c"
+            }
+          }
+        ],
+        "policy": [
+          "https://clinical-capture.example/catalogues/icd10gm/2026",
+          "https://clinical-capture.example/catalogues/atc/2026"
+        ]
+      },
+      "request": {
+        "method": "POST",
+        "url": "Provenance",
+        "ifNoneExist": "_tag=https%3A%2F%2Ffhir.example-hospital.de%2Fsid%2Fclinical-capture-item%7CKIS-b6528077-09dc-5b1b-a362-fc166101432d-provenance"
+      }
+    }
+  ]
+}

@@ -15,6 +15,7 @@ def ground(item, raw, pages):
     # Canonical OCR order prevents the model from fabricating a new order of source words.
     selected = set(raw.line_ids)
     lines = [line for page in pages for line in page.lines if line.id in selected]
+    item.source_line_ids=[line.id for line in lines]
     quote = collapsed(item.source.quote)
     item.grounded = valid and len(page_numbers) == 1 and bool(quote) and quote in collapsed("\n".join(line.text for line in lines))
     if not item.grounded:
@@ -24,7 +25,7 @@ def ground(item, raw, pages):
         item.flags.append("block:multiple_source_pages")
     for name in type(item).model_fields:
         field = getattr(item, name)
-        if isinstance(field, FieldValue) and field.state == "stated" and field.value is not None and collapsed(field.value) not in quote:
+        if name!='date_text' and isinstance(field, FieldValue) and field.state == "stated" and field.value is not None and collapsed(field.value) not in quote:
             item.flags.append(f"warn:value_not_in_quote:{name}")
     if item.type == "diagnosis" and item.icd10gm_suggestion and collapsed(item.icd10gm_suggestion.code) not in quote:
         item.flags.append("warn:value_not_in_quote:icd10gm_suggestion")
@@ -50,6 +51,8 @@ def ground(item, raw, pages):
         points = [point for number, line in referenced if number == item.source.page for point in line.polygon]
         page = next(page for page in pages if page.page_no == item.source.page)
         item.source.bbox = normalize_bbox(points, page.width, page.height)
+    from .dates import ground_date
+    ground_date(item,pages)
     item.flags = list(dict.fromkeys(item.flags))
     confidence = max(0.0, 1.0 - 0.15 * sum(flag.startswith('warn:') for flag in item.flags))
     item.confidence = round(min(0.3, confidence) if any(flag.startswith('block:') for flag in item.flags) else confidence, 2)

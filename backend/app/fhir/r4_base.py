@@ -14,6 +14,16 @@ def stated(field):
     return field.value if field.state == 'stated' and field.value is not None else None
 
 
+def apply_item_date(resource,item):
+    from ..pipeline.dates import date_iso
+    value=date_iso(item.parsed_date) if stated(item.date_text) else None
+    if not value:return
+    if item.type=='diagnosis':resource['onsetDateTime']=value
+    elif item.date_kind in {'since','stopped'}:
+        resource.pop('_effectiveDateTime',None)
+        resource['effectivePeriod']={'start' if item.date_kind=='since' else 'end':value}
+
+
 def dosages(item, config):
     schema, route = stated(item.schema), stated(item.route)
     if not schema and item.table_dosage:

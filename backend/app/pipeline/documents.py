@@ -27,7 +27,7 @@ def expand_pdfs(pages, folder):
                 created.append(target)
                 with target.open('wb') as stream:
                     writer.write(stream)
-                expanded.append(page.model_copy(update={'filename': filename}))
+                expanded.append(page.model_copy(update={'filename': filename,'id':uuid4().hex}))
             obsolete.append(folder / page.filename)
         for number, page in enumerate(expanded, 1):
             page.page_no = number

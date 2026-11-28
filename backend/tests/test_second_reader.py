@@ -51,6 +51,33 @@ def test_disabled_feature_never_starts_ocr(monkeypatch,tmp_path):
     monkeypatch.setenv('SECOND_READER_ENABLED','false')
     assert start([],tmp_path) is None
 
+
+def test_azure_root_endpoint_resolves_to_ocr_without_changing_explicit_custom_urls():
+    for host in ('resource.services.ai.azure.com','resource.cognitiveservices.azure.com'):
+        settings=ReaderSettings(True,'https://'+host+'/','key','ocr')
+        assert settings.request_endpoint()=='https://'+host+'/providers/mistral/azure/ocr'
+    for url in ('https://custom.example/','https://example.services.ai.azure.com/custom/ocr'):
+        assert ReaderSettings(endpoint=url).request_endpoint()==url
+
+
+def test_pages_are_read_concurrently_and_failures_are_sanitized(monkeypatch,tmp_path):
+    from app.pipeline import second_reader
+    from threading import Barrier
+    barrier=Barrier(3)
+    def read(content,*args):
+        barrier.wait(timeout=3)
+        if content==b'fail':raise ValueError('sensitive provider text must not escape')
+        return 'fictional OCR'
+    monkeypatch.setattr(second_reader,'read_page',read)
+    pages=[]
+    for n in range(3):
+        filename=str(n)+'.png';(tmp_path/filename).write_bytes(b'fail' if n==2 else b'ok')
+        pages.append(NS(filename=filename,content_type='image/png',page_no=n+1))
+    job=ReaderJob(pages,tmp_path,ReaderSettings(True,'https://example/ocr','key','model',5))
+    assert job.done.wait(4)
+    assert set(job.collect())=={1,2}
+    assert 'request_failed' in job.failure_message() and 'sensitive' not in job.failure_message()
+
 def test_azure_request_uses_exact_url_deployment_bearer_key_and_inline_image(monkeypatch):
     seen=[];original=httpx.Client
     def handle(request):

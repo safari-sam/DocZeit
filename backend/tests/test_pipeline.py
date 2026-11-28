@@ -67,9 +67,28 @@ def test_handwritten_low_confidence_states():
     assert 'handwritten' in item.flags
     assert 'block:handwritten_unclear' in item.flags
     assert 'warn:low_ocr_confidence' in item.flags
-    assert item.name.state == 'unreadable'
+    assert item.name.state == 'stated' and item.name.value == 'Ramipril'
     assert item.route.state == 'not_stated'
     assert item.confidence <= .3
+
+
+def test_explicit_weekly_table_schedule_is_prefilled_without_inventing_missing_fields():
+    quote='Colecalciferol | 20.000 IE | Ix wöchentlich (sonntags) | -> weiter (L)'
+    page=ocr_page(quote,handwritten=True,confidence=.5)
+    page.lines[0].table_headers=['Wirkstoff','Stärke','Dosierung','Hinweis']
+    page.lines[0].table_cells=['Colecalciferol','20.000 IE','Ix wöchentlich (sonntags)','-> weiter (L)']
+    raw=medication(quote=quote,name='Colecalciferol',strength='20.000 IE',schema=None)
+    item=item_for(raw,page)
+    assert item.schema.value=='Ix wöchentlich (sonntags)' and item.schema.state=='stated'
+    assert item.name.state=='stated' and item.strength.state=='stated'
+    assert item.route.state=='not_stated' and item.dose_form.state=='not_stated'
+    assert item.units_per_intake.value is None
+    assert item.source.quote==quote and item.source.bbox
+    assert 'block:handwritten_unclear' in item.flags
+    page.lines[0].table_headers=['Wirkstoff','Stärke','Unbekannt','Hinweis']
+    assert item_for(raw,page).schema.value is None
+    raw.quote='Colecalciferol 20.000 IE'
+    assert item_for(raw,page).schema.value is None
 
 
 @pytest.mark.parametrize('marker,expected,flag', [('V.a.', 'V', None), ('Verdacht auf', 'V', None), ('Z.n.', 'Z', None), ('Zustand nach', 'Z', None), ('ausgeschlossen', 'A', None), ('Ausschluss', 'A', None), ('DD', 'V', 'warn:differential'), (None, 'G', None)])

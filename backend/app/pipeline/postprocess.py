@@ -50,18 +50,34 @@ def postprocess(raw, lines, index):
     unreadable = any(line.handwritten and line.min_word_confidence < HANDWRITING_CONFIG['min_word_confidence'] for line in lines)
 
     def field(value):
-        return FieldValue(value=value, state="not_stated" if value is None else "unreadable" if unreadable else "stated")
+        # Keep explicitly copied values usable; handwriting uncertainty belongs on the
+        # source-review flag, not a blanket replacement of all fields in the row.
+        copied=value is not None and ' '.join(value.split()) in ' '.join(raw.quote.split())
+        return FieldValue(value=value, state="not_stated" if value is None else "unreadable" if unreadable and not copied else "stated")
 
     common = dict(id=f"item-{index}", source=SourceRef(page=int(lines[0].id.split('-')[0][1:]) if lines else 1, quote=raw.quote),
-                  confidence=0, grounded=False, flags=[], review_status="pending")
+                  confidence=0, grounded=False, flags=[], review_status="pending",date_text=field(getattr(raw,'date_text',None)))
     if raw.type == "medication":
         from .table_dosing import table_doses
+        # Recover omitted fields only from one exact, explicitly headed source table row.
+        # Never infer a route, formulation or schedule from the medication name.
+        copied={}
+        if len(lines)==1 and ' '.join(raw.quote.split())==' '.join(lines[0].text.split()):
+            line=lines[0]
+            headers={'schema':{'dosierung','einnahme','einnahmeschema','schema','dosierschema','dosing','schedule'},
+                     'dose_form':{'darreichungsform','dose form','dosage form'},
+                     'route':{'applikationsweg','route'}}
+            for key,names in headers.items():
+                values=[cell.strip() for header,cell in zip(line.table_headers or [],line.table_cells or [])
+                        if header.casefold().strip().rstrip(':') in names and cell.strip() and cell.strip() in raw.quote]
+                if len(values)==1:copied[key]=values[0]
+        schedule=raw.schema if raw.schema is not None else copied.get('schema')
         status, flags = medication_status(raw.med_status_text)
-        units, schema_flags = schema_units(raw.schema)
+        units, schema_flags = schema_units(schedule)
         common['flags'] = flags + schema_flags
-        return MedicationItem(**common, name=field(raw.name), strength=field(raw.strength), dose_form=field(raw.dose_form),
-                              schema=field(raw.schema), route=field(raw.route), units_per_intake=field(units), med_status=status,
-                              table_dosage=table_doses(lines,raw.quote) if raw.schema is None else None)
+        return MedicationItem(**common, name=field(raw.name), strength=field(raw.strength), dose_form=field(raw.dose_form if raw.dose_form is not None else copied.get('dose_form')),
+                              schema=field(schedule), route=field(raw.route if raw.route is not None else copied.get('route')), units_per_intake=field(units), med_status=status,
+                              table_dosage=table_doses(lines,raw.quote) if schedule is None else None)
     certainty_value, flags = certainty(raw.certainty_text)
     common['flags'] = flags
     suggestion = ICDSuggestion(code=raw.icd_code_in_document, display=raw.text or raw.icd_code_in_document) if raw.icd_code_in_document else None

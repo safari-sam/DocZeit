@@ -21,3 +21,18 @@ it('loads a source page only when Source is clicked and preserves the original q
   await userEvent.click(screen.getByRole('button',{name:'Close'}));
   expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
 });
+
+it('opens each retained source with its own unchanged quote and highlight',async()=>{
+  const item=reviewItems()[0];
+  item.sources=[item.source,{page:2,quote:'Second original source',bbox:[.2,.3,.8,.5]}];
+  const router=createMemoryRouter([{element:<Outlet context={{patient:{name:'Fictional Patient',case_number:'TEST'}}}/>,children:[{path:'/',element:<SourcePreview caseId="test" item={item} compact/>}]}],{initialEntries:['/']});
+  render(<RouterProvider router={router}/>);
+  await userEvent.click(screen.getByRole('button',{name:'Source page 2'}));
+  expect(screen.getByRole('dialog',{name:'Source page 2'})).toBeInTheDocument();
+  expect(screen.getByText('Second original source')).toHaveClass('source-quote');
+  expect(screen.getByLabelText('Highlighted source area')).toHaveStyle({left:'20%',top:'30%'});
+  await userEvent.click(screen.getByRole('button',{name:'Close'}));
+  await userEvent.click(screen.getByRole('button',{name:'Source'}));
+  expect(screen.getByRole('dialog',{name:'Source page 1'})).toBeInTheDocument();
+  expect(screen.getByText(item.source.quote)).toBeInTheDocument();
+});

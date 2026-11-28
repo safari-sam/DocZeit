@@ -1,27 +1,33 @@
+import {t,useLanguage} from './i18n';
 import {useEffect, useRef, useState} from 'react';
 import {useNavigate, useParams} from 'react-router';
 import {api} from './api';
 import type {Case, Page, PageLabel} from './types';
 import {Icon} from './Icon';
 import {prepareImage} from './imageProcessing';
+import {CameraScanner} from './CameraScanner';
+import {useAutoCaptureEnabled} from './AppSettings';
 
 type Row = {id: string; page?: Page; file?: File; prepared?: boolean; baseline?: string[]; url?: string; pdf: boolean; label: PageLabel | null; status: 'preparing' | 'uploading' | 'uploaded' | 'failed'; progress: number; error?: string};
 const labels: PageLabel[] = ['Discharge letter', 'Medication list', 'Lab report', 'Other'];
 const noImage = 'No image captured. Check camera permission or use Upload from gallery.';
 
-export function CapturePages() {
+export function CapturePages() {useLanguage();
   const {caseId = ''} = useParams();
   return <Pages key={caseId} caseId={caseId}/>;
 }
-function Pages({caseId}: {caseId: string}) {
+function Pages({caseId}: {caseId: string}) {useLanguage();
+  const autoCamera=useAutoCaptureEnabled();
   const navigate = useNavigate();
   const [rows, setRows] = useState<Row[]>([]);
   const current = useRef<Row[]>([]);
   const [data, setData] = useState<Case>();
+  const latestVersion=useRef(-1);
   const [busy, setBusy] = useState(false);
   const working = useRef(false);
   const [error, setError] = useState('');
   const [helper, setHelper] = useState('');
+  const [scannerOpen,setScannerOpen]=useState(false),[scannerTarget,setScannerTarget]=useState<string>();
   const [warning, setWarning] = useState<{id: string; messages: string[]; replacement?: string} | null>(null);
   const decision = useRef<((keep: boolean) => void) | null>(null);
   const warningCard = useRef<HTMLElement>(null);
@@ -34,22 +40,29 @@ function Pages({caseId}: {caseId: string}) {
   function update(next: Row[]) { current.current = next; if (mounted.current) setRows(next); }
   function change(id: string, patch: Partial<Row>) { update(current.current.map(r => r.id === id ? {...r, ...patch} : r)); }
   function revoke(url?: string) { if (url && urls.current.delete(url)) URL.revokeObjectURL(url); }
-  function sync(c: Case) {
+  function sync(c: Case,discover=false) {
+    if(c.version<latestVersion.current)return;
+    latestVersion.current=c.version;
     if (mounted.current) setData(c);
     update(current.current.map(row => {
       const page = row.page && c.pages.find(p => p.filename === row.page!.filename);
       return page ? {...row, page, label: page.label} : row;
     }));
+    if(discover && !working.current){const known=new Set(current.current.flatMap(r=>r.page?[r.page.filename]:[]));update([...current.current,...c.pages.filter(p=>!known.has(p.filename)).map(page=>({id:page.filename,page,pdf:page.content_type==='application/pdf',label:page.label,status:'uploaded' as const,progress:100}))]);}
   }
   useEffect(() => {if (warning) warningCard.current?.scrollIntoView({block: 'center', behavior: 'smooth'});}, [warning]);
+  useEffect(()=>{if(warning)setScannerOpen(false);},[warning]);
+  useEffect(()=>{let active=true;let timer:ReturnType<typeof setTimeout>;
+    async function poll(){try{if(!working.current){const c=await api.getCase(caseId);if(active && c.status==='capturing' && !working.current)sync(c,true);}}catch{/* Upload errors remain separate; a transient poll failure does not discard pages. */}finally{if(active)timer=setTimeout(()=>void poll(),1000);}}
+    timer=setTimeout(()=>void poll(),1000);return()=>{active=false;clearTimeout(timer);};
+  },[caseId]);
   useEffect(() => {
     mounted.current = true;
     let active = true;
     api.getCase(caseId).then(c => {
       if (!active) return;
       if (c.status !== 'capturing') {navigate(`/capture/${caseId}/${c.status === 'processing' ? 'processing' : 'overview'}`, {replace: true}); return;}
-      setData(c);
-      update(c.pages.map(page => ({id: page.filename, page, pdf: page.content_type === 'application/pdf', label: page.label, status: 'uploaded', progress: 100})));
+      sync(c,true);
     }).catch(e => {if (active) setError(e.message);});
     const cancel = () => {if (mounted.current) setHelper(noImage); replacing.current = undefined;};
     const cam = camera.current, gal = gallery.current;
@@ -77,21 +90,23 @@ function Pages({caseId}: {caseId: string}) {
       const candidates = (c: Case) => c.pages.filter(p => !baseline.includes(p.filename) && !current.current.some(other => other.id !== row.id && other.page?.filename === p.filename));
       let result: Case;
       const existing = candidates(before);
-      if (existing.length > 1) throw new Error('Upload could not be verified. Please reload the case before continuing.');
-      if (existing.length === 1) result = before;
+      const validCount=(count:number)=>count===1 || (row.pdf && count>1);
+      if (existing.length > 1 && !row.pdf) throw new Error('Upload could not be verified. Please reload the case before continuing.');
+      if (validCount(existing.length)) result = before;
       else {
         try { result = await api.uploadPage(caseId, row.file, row.label, progress => change(row.id, {progress})); }
         catch (uploadError) {
           // Reconcile even after reconnecting, so a lost acknowledgment does not duplicate a page.
           const latest = await api.getCase(caseId).catch(() => null);
-          if (!latest || candidates(latest).length !== 1) throw uploadError;
+          if (!latest || !validCount(candidates(latest).length)) throw uploadError;
           result = latest;
         }
       }
       const added = candidates(result);
       const page = added[0];
-      if (added.length !== 1) throw new Error('Upload could not be verified. Please reload the case before continuing.');
+      if (!validCount(added.length)) throw new Error('Upload could not be verified. Please reload the case before continuing.');
       change(row.id, {page, status: 'uploaded', progress: 100});
+      if(added.length>1){const next=[...current.current];const position=next.findIndex(r=>r.id===row.id);next.splice(position+1,0,...added.slice(1).map(p=>({id:p.filename,page:p,pdf:true,label:p.label,status:'uploaded' as const,progress:100})));update(next);}
       sync(result);
       await reorderToRows();
     } catch(e) {change(row.id, {status: 'failed', error: (e as Error).message});}
@@ -107,7 +122,9 @@ function Pages({caseId}: {caseId: string}) {
       else if (mounted.current) setBusy(false);
     }
   }
-  function choose(retake?: string) { replacing.current = retake; setHelper(''); camera.current?.click(); }
+  function choose(retake?: string) { replacing.current = retake;setScannerTarget(retake);setHelper('');setError('');setScannerOpen(true); }
+  function nativeCamera(){setScannerOpen(false);camera.current?.click();}
+  async function cameraPage(file:File){if(!mounted.current)return;const target=scannerTarget;if(target)setScannerOpen(false);await addFiles([file],target);}
   async function addFiles(files: File[], replacement?: string) {
     if (!files.length) {setHelper(noImage); return;}
     if (working.current) {queued.current.push({files, replacement}); return;}
@@ -204,17 +221,22 @@ function Pages({caseId}: {caseId: string}) {
       navigate(`/capture/${caseId}/processing`);
     });
   }
-  const ready = !!data && rows.length > 0 && rows.every(r => r.status === 'uploaded') && !busy && !error;
-  const reason = !data ? 'Loading case...' : !rows.length ? 'Capture or upload at least one page.' : rows.some(r => r.status === 'failed') ? 'Retry or delete every failed page before processing.' : busy || rows.some(r => r.status !== 'uploaded') ? 'Wait until every page is checked and uploaded.' : error ? 'Resolve the error or reload the case before processing.' : 'All pages uploaded. Ready to process.';
-  return <div className="capture-page"><section className="capture-intro"><p className="eyebrow">01 / Capture</p><h1>Capture documents</h1><p>Add every page, then process them together.</p>
-    <input ref={camera} type="file" accept="image/*" capture="environment" className="hidden" aria-label="Camera capture" onChange={e => {const files=Array.from(e.target.files ?? []);e.target.value='';const target=replacing.current;replacing.current=undefined;void addFiles(files,target);}}/>
-    <input ref={gallery} type="file" accept="image/*,application/pdf" multiple className="hidden" aria-label="Gallery and files" onChange={e=>{const files=Array.from(e.target.files ?? []);e.target.value='';void addFiles(files);}}/>
-    <div className="capture-camera"><span className="capture-camera-icon"><Icon name="camera" size={31}/></span><h2>{rows.length?`${rows.length} ${rows.length===1?'page':'pages'} added`:'Ready for your first page?'}</h2><p>{rows.length?`Capture page ${rows.length+1}, or process the pages below.`:'Keep the full page in frame and use even lighting.'}</p><button disabled={!data || busy} onClick={()=>choose()}><Icon name={rows.length?'plus':'camera'}/>{rows.length?'Add another page':'Capture page'}</button><button className="capture-upload" disabled={!data || busy} onClick={()=>{setHelper('');gallery.current?.click();}}><Icon name="upload"/>Upload from gallery or files</button></div>
-    {helper && <p role="status" className="review-message">{helper}</p>}{error && <p role="alert">{error} <button className="secondary" onClick={()=>window.location.reload()}>Reload case</button></p>}
+  const ready = !!data && rows.length > 0 && rows.every(r => r.status === 'uploaded' && r.page?.job_status !== 'failed') && !busy && !error;
+  const reason = !data ? 'Loading case...' : !rows.length ? 'Capture or upload at least one page.' : rows.some(r => r.status === 'failed') ? 'Retry or delete every failed page before processing.' : busy || rows.some(r => r.status !== 'uploaded') ? 'Wait until every page is checked and uploaded.' : rows.some(r => r.page?.job_status === 'failed') ? 'Retry or retake every page with a processing error.' : error ? 'Resolve the error or reload the case before processing.' : 'All pages uploaded. Ready to process.';
+  const mismatch=data?.pages.find(p=>p.identity_check==='mismatch');
+  const pageWarning=rows.find(row=>row.page?.needs_retake || row.page?.job_status==='failed')?.page;
+  const qualityCard = warning && <section ref={warningCard} className="capture-quality" role="alert"><div className="flex gap-2 items-center"><Icon name="info"/><h2>{t("This page may be hard to read")}</h2></div>{current.current.find(r=>r.id===warning.id)?.url && <img className="h-32 w-full object-contain" src={current.current.find(r=>r.id===warning.id)!.url} alt={t("Page quality preview")}/>}<p>{t("Check that the text is readable before keeping this page.")}</p><details><summary>{t("Image quality details")}</summary>{warning.messages.map(m=><p key={m}>{t(m)}</p>)}</details><div className="flex flex-wrap gap-2"><button className="secondary" onClick={()=>{choose(warning.replacement);decision.current?.(false);}}>{t("Retake")}</button><button onClick={()=>decision.current?.(true)}>{t("Keep anyway")}</button></div></section>;
+  return <div className="capture-page">{scannerOpen && <CameraScanner initialAuto={autoCamera} qualityReview={qualityCard} onFinish={()=>{setScannerOpen(false);void startProcessing();}} canFinish={ready} onCapture={cameraPage} onClose={()=>setScannerOpen(false)} onNative={nativeCamera} busy={busy} failure={!!error || (!scannerTarget && rows.some(row=>row.status==='failed' || row.page?.job_status==='failed'))} pageWarning={pageWarning?t(pageWarning.job_status==='failed'?'Page {0} could not be processed. Review your pages.':'Page {0} is hard to read - retake now?',{'0':pageWarning.page_no}):undefined} pageCount={rows.length} retake={!!scannerTarget} patientLabel={data?.patient?`${data.patient.name} · ${data.patient.birthDate}`:undefined} identityWarning={mismatch?t("This document appears to be for {0}. Check the patient before scanning more pages.",{"0":mismatch.identity_display || t("a different patient")}):undefined}/>}<section className="capture-intro"><p className="eyebrow">{t("01 / Capture")}</p><h1>{t("Capture documents")}</h1><p>{t("Pages are read in the background while you keep scanning. Process when all pages are added.")}</p>
+    {mismatch && <div role="alert" className="capture-identity-warning">{t("This document appears to be for {0}. Check the patient before scanning more pages.",{"0":mismatch.identity_display || t("a different patient")})}</div>}
+    {data?.pages.filter(page=>page.identity_notices?.length).map(page=><aside key={page.id || page.page_no} className="page-identity-notice" role="status"><strong>{t("Please recheck page {0}",{"0":page.page_no})}</strong><span>{page.identity_notices?.map(code=>t(({name_missing:"No patient name was detected.",dob_missing:"No date of birth was detected.",name_differs:"The patient name differs from the previous page.",dob_differs:"The date of birth differs from the previous page."})[code])).join(' ')} {t("Check the source page. You can continue scanning and processing.")}</span><button className="secondary" onClick={()=>window.open(api.pageImage(caseId,page.page_no),'_blank','noopener,noreferrer')}>{t("View page")}</button></aside>)}
+    <input ref={camera} type="file" accept="image/*" capture="environment" className="hidden" aria-label={t("Camera capture")} onChange={e => {const files=Array.from(e.target.files ?? []);e.target.value='';const target=replacing.current;replacing.current=undefined;void addFiles(files,target);}}/>
+    <input ref={gallery} type="file" accept="image/*,application/pdf" multiple className="hidden" aria-label={t("Gallery and files")} onChange={e=>{const files=Array.from(e.target.files ?? []);e.target.value='';void addFiles(files);}}/>
+    <div className="capture-camera"><span className="capture-camera-icon"><Icon name="camera" size={31}/></span><h2>{rows.length ? t("{0} {1} added",{"0":rows.length,"1":rows.length===1 ? t("page") : t("pages")}) : t("Ready for your first page?")}</h2><p>{rows.length ? t("Capture page {0}, or process the pages below.",{"0":rows.length+1}) : t("Keep the full page in frame and use even lighting.")}</p><button disabled={!data || busy} onClick={()=>choose()}><Icon name={rows.length ? "plus" : "camera"}/>{rows.length ? t("Add another page") : t("Capture page")}</button><button className="capture-upload" disabled={!data || busy} onClick={()=>{setHelper('');gallery.current?.click();}}><Icon name="upload"/>{t("Upload from gallery or files")}</button></div>
+    {helper && <p role="status" className="review-message">{t(helper)}</p>}{error && <p role="alert">{t(error)} <button className="secondary" onClick={()=>window.location.reload()}>{t("Reload case")}</button></p>}
   </section>
-  {warning && <section ref={warningCard} className="capture-quality" role="alert"><div className="flex gap-2 items-center"><Icon name="info"/><h2>This page may be hard to read</h2></div>{current.current.find(r=>r.id===warning.id)?.url && <img className="h-32 w-full object-contain" src={current.current.find(r=>r.id===warning.id)!.url} alt="Page quality preview"/>}<p>Check that the text is readable before keeping this page.</p><details><summary>Image quality details</summary>{warning.messages.map(m=><p key={m}>{m}</p>)}</details><div className="flex flex-wrap gap-2"><button className="secondary" onClick={()=>{choose(warning.replacement);decision.current?.(false);}}>Retake</button><button onClick={()=>decision.current?.(true)}>Keep anyway</button></div></section>}
-  <section className="capture-pages"><div className="review-section-heading"><h2>Pages in this case<span>{rows.length}</span></h2></div>{!rows.length && <p className="review-empty">No pages yet. Capture a page or choose files to begin.</p>}
-    <ol>{rows.map((row,index)=><li key={row.id} className="capture-page-row"><div className="capture-thumbnail">{row.pdf?<Icon name="source" size={26}/>:row.url || row.page?<img src={row.url ?? `${api.pageImage(caseId,row.page!.page_no)}?v=${data?.version}`} alt={`Page ${index+1} thumbnail`}/>:<Icon name="spinner" className="icon-spin"/>}</div><div className="capture-page-info"><h3>Page {index+1}<span className={row.status==='failed'?'upload-failed':''} role="status">{row.status==='uploaded'?'Uploaded':row.status==='failed'?'Upload failed':row.status==='preparing'?'Preparing...':`Uploading ${row.progress}%`}</span></h3>{row.status==='uploading' && <progress className="w-full accent-clinical" max={100} value={row.progress} aria-label={`Page ${index+1} upload progress`}/>}<label className="sr-only" htmlFor={`label-${row.id}`}>Document label for page {index+1}</label><select id={`label-${row.id}`} value={row.label ?? ''} disabled={busy} onChange={e=>void label(row,(e.target.value || null) as PageLabel | null)}><option value="">Document type (optional)</option>{labels.map(l=><option key={l}>{l}</option>)}</select>{row.error && <p role="alert">{row.error}</p>}
-    <div className="capture-row-actions">{row.status==='failed' && <button disabled={busy} onClick={()=>void retry(row)}>Retry</button>}<button disabled={busy} onClick={()=>choose(row.id)}>Retake</button><button aria-label={`Delete page ${index+1}`} disabled={busy} onClick={()=>void remove(row)}><Icon name="trash"/></button><button aria-label={`Move page ${index+1} up`} disabled={busy || index===0} onClick={()=>void move(index,-1)}><Icon name="up"/></button><button aria-label={`Move page ${index+1} down`} disabled={busy || index===rows.length-1} onClick={()=>void move(index,1)}><Icon name="down"/></button></div></div></li>)}</ol>
-  </section><footer className="capture-actions"><p id="process-reason" role="status">{reason}</p><div><button className="secondary" disabled={!data || busy} onClick={()=>choose()}><Icon name="plus"/>Add page</button><button aria-describedby="process-reason" disabled={!ready} onClick={()=>void startProcessing()}><Icon name="arrow"/>Process {rows.length} {rows.length===1?'page':'pages'}</button></div></footer></div>;
+  {!scannerOpen && qualityCard}
+  <section className="capture-pages"><div className="review-section-heading"><h2>{t("Pages in this case")}<span>{rows.length}</span></h2></div>{!rows.length && <p className="review-empty">{t("No pages yet. Capture a page or choose files to begin.")}</p>}
+    <ol>{rows.map((row,index)=><li key={row.id} className="capture-page-row"><div className="capture-thumbnail">{row.pdf ? <Icon name="source" size={26}/> : row.url || row.page ? <img src={row.url ?? `${api.pageImage(caseId,row.page!.page_no)}?id=${row.page!.id ?? row.page!.filename}`} alt={t("Page {0} thumbnail",{"0":index+1})}/> : <Icon name="spinner" className="icon-spin"/>}</div><div className="capture-page-info"><h3>{t("Page")} {index+1}<span className={row.status==='failed' ? "upload-failed" : ""} role="status">{row.status==='uploaded' ? t("Uploaded") : row.status==='failed' ? t("Upload failed") : row.status==='preparing' ? t("Preparing...") : t("Uploading {0}%",{"0":row.progress})}</span></h3>{row.status==='uploading' && <progress className="w-full accent-clinical" max={100} value={row.progress} aria-label={t("Page {0} upload progress",{"0":index+1})}/>}<label className="sr-only" htmlFor={`label-${row.id}`}>{t("Document label for page")} {index+1}</label><select id={`label-${row.id}`} value={row.label ?? ""} disabled={busy} onChange={e=>void label(row,(e.target.value || null) as PageLabel | null)}><option value="">{t("Document type (optional)")}</option>{labels.map(l=><option key={l} value={l}>{t(l)}</option>)}</select>{row.page?.job_status && <span className={`page-job-chip ${row.page.needs_retake || row.page.job_status==='failed' ? "needs-attention" : " "}`} role="status">{row.page.needs_retake || row.page.job_status==='failed' ? t("Needs retake") : row.page.job_status==='done' ? t("Extracted {0} items",{"0":row.page.item_count ?? 0}) : row.page.job_status==='extracting' ? t("Extracting...") : row.page.job_status==='outdated' ? t("Refreshing...") : row.page.job_status==='queued' ? t("Queued") : t("Reading...")}</span>}{row.page?.needs_retake && <p className="page-quality-note">{t("Page")} {index+1} {t("is hard to read - retake now?")}</p>}{row.page?.job_status==='failed' && <p role="alert">{t(row.page.job_error)}<button className="secondary" disabled={busy} onClick={()=>void exclusive(async()=>sync(await api.retryPage(caseId,row.page!.page_no)))}>{t("Retry processing")}</button></p>}{row.error && <p role="alert">{t(row.error)}</p>}
+    <div className="capture-row-actions">{row.status==='failed' && <button disabled={busy} onClick={()=>void retry(row)}>{t("Retry")}</button>}<button disabled={busy} onClick={()=>choose(row.id)}>{t("Retake")}</button><button aria-label={t("Delete page {0}",{"0":index+1})} disabled={busy} onClick={()=>void remove(row)}><Icon name="trash"/></button><button aria-label={t("Move page {0} up",{"0":index+1})} disabled={busy || index===0} onClick={()=>void move(index,-1)}><Icon name="up"/></button><button aria-label={t("Move page {0} down",{"0":index+1})} disabled={busy || index===rows.length-1} onClick={()=>void move(index,1)}><Icon name="down"/></button></div></div></li>)}</ol>
+  </section><footer className="capture-actions"><p id="process-reason" role="status">{t(reason)}</p><div><button className="secondary" disabled={!data || busy} onClick={()=>choose()}><Icon name="plus"/>{t("Add page")}</button><button aria-describedby="process-reason" disabled={!ready} onClick={()=>void startProcessing()}><Icon name="arrow"/>{t("Process")} {rows.length} {rows.length===1 ? t("page") : t("pages")}</button></div></footer></div>;
 }

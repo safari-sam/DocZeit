@@ -9,6 +9,10 @@ strengths, dosing schedules, ICD codes, diagnoses or certainty. Copy med_status_
 when exact status words are present (e.g. neu, abgesetzt, pausiert, geändert, Dosis erhöht).
 Copy certainty_text only when an exact marker is present (e.g. V.a., Verdacht auf, Z.n.,
 Zustand nach, ausgeschlossen, DD). Copy ICD codes only if explicitly printed in the letter.
+schema includes ALL explicit dosing instructions, not just numeric sequences: copy weekly,
+as-needed and other free-text schedules verbatim (for example "1x wöchentlich (sonntags)").
+In tables, copy the explicit Dosierung/Einnahme/Schema cell to schema. A nonstandard schedule
+is still stated; never replace it with null merely because it is not a daily number sequence.
 Only extract medications and diagnoses about this patient. Ignore family history,
 letterhead, and recommendations for other people. Include discharge medication tables,
 medication plans, and diagnosis lists. Return one item per medication line and diagnosis.
@@ -23,20 +27,41 @@ including every field, status marker, certainty marker and printed code that you
 Use lines from one page only per item. Prefer a complete table row when available.
 Preserve masking tokens exactly; do not infer the identifiers behind them.
 Return section_headings found, also copied exactly. Return the required JSON schema only.
+Copy optional date_text for each item exactly from its own source lines, including prefixes
+such as seit, ab, abgesetzt am or Z.n.; otherwise null. Preserve partial dates (1990,
+03/2024) without adding a month or day. Do not borrow another item's date or a letter date.
+Copy document_date_text only from an explicit letter/document date on this page; otherwise
+null. Copy stay_text as the exact stated hospital stay phrase, otherwise null. No inferred dates.
 """
 
 
-def extract(pages, masker, settings):
+def strict_schema():
+    schema=Extraction.model_json_schema()
+    def visit(node):
+        if isinstance(node,dict):
+            node.pop('default',None)
+            if node.get('type')=='object' and 'properties' in node:node['required']=list(node['properties'])
+            for value in node.values():visit(value)
+        elif isinstance(node,list):
+            for value in node:visit(value)
+    visit(schema)
+    return schema
+
+
+def extract(pages, masker, settings, context=None):
     # This is the only path that sends clinical text to the LLM. Always mask here.
     from time import perf_counter
     mask_started=perf_counter()
     lines = "\n".join(f"[{line.id}] {masker.mask(line.text)}" for page in pages for line in page.lines)
+    if context:
+        import json
+        lines='CONTEXT ONLY from the preceding page; do not extract from context. Use only to interpret continued sections/table columns. Never copy context into source quotes.\n'+masker.mask(json.dumps(context,ensure_ascii=False))+'\nEND CONTEXT\nCURRENT PAGE (extract only from these lines):\n'+lines
     masker.masking_ms=(perf_counter()-mask_started)*1000
     client = make_llm_client(settings)
     try:
         response = retry_once(lambda: client.chat.completions.create(
             model=settings.deployment, temperature=0,
-            response_format={"type": "json_schema", "json_schema": {"name": "clinical_extraction", "strict": True, "schema": Extraction.model_json_schema()}},
+            response_format={"type": "json_schema", "json_schema": {"name": "clinical_extraction", "strict": True, "schema": strict_schema()}},
             messages=[{"role": "system", "content": SYSTEM_PROMPT}, {"role": "user", "content": lines}],
         ))
         if not response.choices or response.choices[0].finish_reason != "stop" or getattr(response.choices[0].message, "refusal", None):
@@ -51,6 +76,9 @@ def extract(pages, masker, settings):
                 if field not in {"type", "line_ids"} and isinstance(value, str):
                     setattr(item, field, masker.restore(value))
         result.section_headings = [masker.restore(heading) for heading in result.section_headings]
+        for key in ('document_date_text','stay_text'):
+            value=getattr(result,key)
+            if value is not None:setattr(result,key,masker.restore(value))
         return result
     except PipelineError:
         raise

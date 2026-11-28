@@ -1,0 +1,470 @@
+{
+  "errors": {
+    "count": 0,
+    "messages": []
+  },
+  "warnings": {
+    "count": 61,
+    "messages": [
+      {
+        "message": "The resource does not satisfy a FHIR constraint.",
+        "location": "Bundle.identifier.system",
+        "rule": "invalid"
+      },
+      {
+        "message": "The resource does not satisfy a FHIR constraint.",
+        "location": "Bundle.entry[0].resource/*Binary/null*/.securityContext.identifier.system",
+        "rule": "invalid"
+      },
+      {
+        "message": "The resource does not satisfy a FHIR constraint.",
+        "location": "Bundle.entry[1].resource/*DocumentReference/null*/.identifier[0].system",
+        "rule": "invalid"
+      },
+      {
+        "message": "The resource does not satisfy a FHIR constraint.",
+        "location": "Bundle.entry[1].resource/*DocumentReference/null*/.subject.identifier.system",
+        "rule": "invalid"
+      },
+      {
+        "message": "The resource does not satisfy a FHIR constraint.",
+        "location": "Bundle.entry[1].resource/*DocumentReference/null*/.author[0].identifier.system",
+        "rule": "invalid"
+      },
+      {
+        "message": "The resource does not satisfy a FHIR constraint.",
+        "location": "Bundle.entry[1].resource/*DocumentReference/null*/.context.encounter[0].identifier.system",
+        "rule": "invalid"
+      },
+      {
+        "message": "The resource has no human-readable narrative.",
+        "location": "Bundle.entry[1].resource/*DocumentReference/null*/",
+        "rule": "dom-6"
+      },
+      {
+        "message": "The resource does not satisfy a FHIR constraint.",
+        "location": "Bundle.entry[2].resource/*Condition/null*/.identifier[0].system",
+        "rule": "invalid"
+      },
+      {
+        "message": "The resource does not satisfy a FHIR constraint.",
+        "location": "Bundle.entry[2].resource/*Condition/null*/.subject.identifier.system",
+        "rule": "invalid"
+      },
+      {
+        "message": "The resource does not satisfy a FHIR constraint.",
+        "location": "Bundle.entry[2].resource/*Condition/null*/.encounter.identifier.system",
+        "rule": "invalid"
+      },
+      {
+        "message": "The resource does not satisfy a FHIR constraint.",
+        "location": "Bundle.entry[2].resource/*Condition/null*/.recorder.identifier.system",
+        "rule": "invalid"
+      },
+      {
+        "message": "The resource has no human-readable narrative.",
+        "location": "Bundle.entry[2].resource/*Condition/null*/",
+        "rule": "dom-6"
+      },
+      {
+        "message": "The resource does not satisfy a FHIR constraint.",
+        "location": "Bundle.entry[3].resource/*Condition/null*/.identifier[0].system",
+        "rule": "invalid"
+      },
+      {
+        "message": "The resource does not satisfy a FHIR constraint.",
+        "location": "Bundle.entry[3].resource/*Condition/null*/.subject.identifier.system",
+        "rule": "invalid"
+      },
+      {
+        "message": "The resource does not satisfy a FHIR constraint.",
+        "location": "Bundle.entry[3].resource/*Condition/null*/.encounter.identifier.system",
+        "rule": "invalid"
+      },
+      {
+        "message": "The resource does not satisfy a FHIR constraint.",
+        "location": "Bundle.entry[3].resource/*Condition/null*/.recorder.identifier.system",
+        "rule": "invalid"
+      },
+      {
+        "message": "The resource has no human-readable narrative.",
+        "location": "Bundle.entry[3].resource/*Condition/null*/",
+        "rule": "dom-6"
+      },
+      {
+        "message": "The resource does not satisfy a FHIR constraint.",
+        "location": "Bundle.entry[4].resource/*Condition/null*/.identifier[0].system",
+        "rule": "invalid"
+      },
+      {
+        "message": "The resource does not satisfy a FHIR constraint.",
+        "location": "Bundle.entry[4].resource/*Condition/null*/.subject.identifier.system",
+        "rule": "invalid"
+      },
+      {
+        "message": "The resource does not satisfy a FHIR constraint.",
+        "location": "Bundle.entry[4].resource/*Condition/null*/.encounter.identifier.system",
+        "rule": "invalid"
+      },
+      {
+        "message": "The resource does not satisfy a FHIR constraint.",
+        "location": "Bundle.entry[4].resource/*Condition/null*/.recorder.identifier.system",
+        "rule": "invalid"
+      },
+      {
+        "message": "The resource has no human-readable narrative.",
+        "location": "Bundle.entry[4].resource/*Condition/null*/",
+        "rule": "dom-6"
+      },
+      {
+        "message": "The resource does not satisfy a FHIR constraint.",
+        "location": "Bundle.entry[5].resource/*Medication/null*/.identifier[0].system",
+        "rule": "invalid"
+      },
+      {
+        "message": "The resource has no human-readable narrative.",
+        "location": "Bundle.entry[5].resource/*Medication/null*/",
+        "rule": "dom-6"
+      },
+      {
+        "message": "The resource does not satisfy a FHIR constraint.",
+        "location": "Bundle.entry[6].resource/*MedicationStatement/null*/.identifier[0].system",
+        "rule": "invalid"
+      },
+      {
+        "message": "The resource does not satisfy a FHIR constraint.",
+        "location": "Bundle.entry[6].resource/*MedicationStatement/null*/.subject.identifier.system",
+        "rule": "invalid"
+      },
+      {
+        "message": "The resource does not satisfy a FHIR constraint.",
+        "location": "Bundle.entry[6].resource/*MedicationStatement/null*/.context.identifier.system",
+        "rule": "invalid"
+      },
+      {
+        "message": "The resource does not satisfy a FHIR constraint.",
+        "location": "Bundle.entry[6].resource/*MedicationStatement/null*/.informationSource.identifier.system",
+        "rule": "invalid"
+      },
+      {
+        "message": "A configured FHIR profile rule needs attention.",
+        "location": "Bundle.entry[6].resource/*MedicationStatement/null*/.dosage[0].doseAndRate[0].dose.ofType(Quantity)",
+        "rule": "business-rule"
+      },
+      {
+        "message": "A configured FHIR profile rule needs attention.",
+        "location": "Bundle.entry[6].resource/*MedicationStatement/null*/.dosage[1].doseAndRate[0].dose.ofType(Quantity)",
+        "rule": "business-rule"
+      },
+      {
+        "message": "The resource has no human-readable narrative.",
+        "location": "Bundle.entry[6].resource/*MedicationStatement/null*/",
+        "rule": "dom-6"
+      },
+      {
+        "message": "Exact source dosage text is retained alongside structured timing.",
+        "location": "Bundle.entry[6].resource/*MedicationStatement/null*/.dosage[0]",
+        "rule": "DosageStructuredOrFreeTextWarning"
+      },
+      {
+        "message": "A coded value is not valid for the configured profile.",
+        "location": "Bundle.entry[6].resource/*MedicationStatement/null*/.dosage[0].doseAndRate[0].dose.ofType(Quantity)",
+        "rule": "code-invalid"
+      },
+      {
+        "message": "Exact source dosage text is retained alongside structured timing.",
+        "location": "Bundle.entry[6].resource/*MedicationStatement/null*/.dosage[1]",
+        "rule": "DosageStructuredOrFreeTextWarning"
+      },
+      {
+        "message": "A coded value is not valid for the configured profile.",
+        "location": "Bundle.entry[6].resource/*MedicationStatement/null*/.dosage[1].doseAndRate[0].dose.ofType(Quantity)",
+        "rule": "code-invalid"
+      },
+      {
+        "message": "The resource does not satisfy a FHIR constraint.",
+        "location": "Bundle.entry[7].resource/*Medication/null*/.identifier[0].system",
+        "rule": "invalid"
+      },
+      {
+        "message": "The resource has no human-readable narrative.",
+        "location": "Bundle.entry[7].resource/*Medication/null*/",
+        "rule": "dom-6"
+      },
+      {
+        "message": "The resource does not satisfy a FHIR constraint.",
+        "location": "Bundle.entry[8].resource/*MedicationStatement/null*/.identifier[0].system",
+        "rule": "invalid"
+      },
+      {
+        "message": "The resource does not satisfy a FHIR constraint.",
+        "location": "Bundle.entry[8].resource/*MedicationStatement/null*/.subject.identifier.system",
+        "rule": "invalid"
+      },
+      {
+        "message": "The resource does not satisfy a FHIR constraint.",
+        "location": "Bundle.entry[8].resource/*MedicationStatement/null*/.context.identifier.system",
+        "rule": "invalid"
+      },
+      {
+        "message": "The resource does not satisfy a FHIR constraint.",
+        "location": "Bundle.entry[8].resource/*MedicationStatement/null*/.informationSource.identifier.system",
+        "rule": "invalid"
+      },
+      {
+        "message": "The resource has no human-readable narrative.",
+        "location": "Bundle.entry[8].resource/*MedicationStatement/null*/",
+        "rule": "dom-6"
+      },
+      {
+        "message": "The resource does not satisfy a FHIR constraint.",
+        "location": "Bundle.entry[9].resource/*Medication/null*/.identifier[0].system",
+        "rule": "invalid"
+      },
+      {
+        "message": "The resource has no human-readable narrative.",
+        "location": "Bundle.entry[9].resource/*Medication/null*/",
+        "rule": "dom-6"
+      },
+      {
+        "message": "The resource does not satisfy a FHIR constraint.",
+        "location": "Bundle.entry[10].resource/*MedicationStatement/null*/.identifier[0].system",
+        "rule": "invalid"
+      },
+      {
+        "message": "The resource does not satisfy a FHIR constraint.",
+        "location": "Bundle.entry[10].resource/*MedicationStatement/null*/.subject.identifier.system",
+        "rule": "invalid"
+      },
+      {
+        "message": "The resource does not satisfy a FHIR constraint.",
+        "location": "Bundle.entry[10].resource/*MedicationStatement/null*/.context.identifier.system",
+        "rule": "invalid"
+      },
+      {
+        "message": "The resource does not satisfy a FHIR constraint.",
+        "location": "Bundle.entry[10].resource/*MedicationStatement/null*/.informationSource.identifier.system",
+        "rule": "invalid"
+      },
+      {
+        "message": "A configured FHIR profile rule needs attention.",
+        "location": "Bundle.entry[10].resource/*MedicationStatement/null*/.dosage[0].doseAndRate[0].dose.ofType(Quantity)",
+        "rule": "business-rule"
+      },
+      {
+        "message": "Exact source dosage text is retained alongside structured timing.",
+        "location": "Bundle.entry[10].resource/*MedicationStatement/null*/.dosage[0]",
+        "rule": "DosageStructuredOrFreeTextWarning"
+      },
+      {
+        "message": "A coded value is not valid for the configured profile.",
+        "location": "Bundle.entry[10].resource/*MedicationStatement/null*/.dosage[0].doseAndRate[0].dose.ofType(Quantity)",
+        "rule": "code-invalid"
+      },
+      {
+        "message": "The resource does not satisfy a FHIR constraint.",
+        "location": "Bundle.entry[11].resource/*Provenance/null*/.policy[0]",
+        "rule": "invalid"
+      },
+      {
+        "message": "The resource does not satisfy a FHIR constraint.",
+        "location": "Bundle.entry[11].resource/*Provenance/null*/.policy[1]",
+        "rule": "invalid"
+      },
+      {
+        "message": "A coded value is not valid for the configured profile.",
+        "location": "Bundle.entry[11].resource/*Provenance/null*/.reason[0]",
+        "rule": "code-invalid"
+      },
+      {
+        "message": "A reference or terminology definition could not be resolved.",
+        "location": "Bundle.entry[11].resource/*Provenance/null*/.activity.coding[0].system",
+        "rule": "not-found"
+      },
+      {
+        "message": "A coded value is not valid for the configured profile.",
+        "location": "Bundle.entry[11].resource/*Provenance/null*/.activity",
+        "rule": "code-invalid"
+      },
+      {
+        "message": "The resource does not satisfy a FHIR constraint.",
+        "location": "Bundle.entry[11].resource/*Provenance/null*/.agent[0].who.identifier.system",
+        "rule": "invalid"
+      },
+      {
+        "message": "The resource does not satisfy a FHIR constraint.",
+        "location": "Bundle.entry[11].resource/*Provenance/null*/.agent[1].who.identifier.system",
+        "rule": "invalid"
+      },
+      {
+        "message": "A coded value is not valid for the configured profile.",
+        "location": "Bundle.entry[11].resource/*Provenance/null*/.agent[2].type",
+        "rule": "code-invalid"
+      },
+      {
+        "message": "The resource does not satisfy a FHIR constraint.",
+        "location": "Bundle.entry[11].resource/*Provenance/null*/.agent[2].who.identifier.system",
+        "rule": "invalid"
+      },
+      {
+        "message": "The resource has no human-readable narrative.",
+        "location": "Bundle.entry[11].resource/*Provenance/null*/",
+        "rule": "dom-6"
+      }
+    ]
+  },
+  "information": {
+    "count": 29,
+    "messages": [
+      {
+        "message": "A configured FHIR profile rule needs attention.",
+        "location": "Bundle.entry[0].resource/*Binary/null*/.meta.tag[0].system",
+        "rule": "unknown"
+      },
+      {
+        "message": "A configured FHIR profile rule needs attention.",
+        "location": "Bundle.entry[0].resource/*Binary/null*/.meta.tag[1].system",
+        "rule": "unknown"
+      },
+      {
+        "message": "A configured FHIR profile rule needs attention.",
+        "location": "Bundle.entry[0].resource/*Binary/null*/.meta.tag[2].system",
+        "rule": "unknown"
+      },
+      {
+        "message": "A coded value is not valid for the configured profile.",
+        "location": "Bundle.entry[0].resource/*Binary/null*/.contentType",
+        "rule": "code-invalid"
+      },
+      {
+        "message": "A configured FHIR profile rule needs attention.",
+        "location": "Bundle.entry[1].resource/*DocumentReference/null*/.meta.tag[0].system",
+        "rule": "unknown"
+      },
+      {
+        "message": "A configured FHIR profile rule needs attention.",
+        "location": "Bundle.entry[1].resource/*DocumentReference/null*/.meta.tag[1].system",
+        "rule": "unknown"
+      },
+      {
+        "message": "FHIR validation reported additional information.",
+        "location": "Bundle.entry[1].resource/*DocumentReference/null*/.content[0].attachment",
+        "rule": "informational"
+      },
+      {
+        "message": "A coded value is not valid for the configured profile.",
+        "location": "Bundle.entry[1].resource/*DocumentReference/null*/.content[0].attachment.contentType",
+        "rule": "code-invalid"
+      },
+      {
+        "message": "A configured FHIR profile rule needs attention.",
+        "location": "Bundle.entry[2].resource/*Condition/null*/.meta.tag[0].system",
+        "rule": "unknown"
+      },
+      {
+        "message": "A configured FHIR profile rule needs attention.",
+        "location": "Bundle.entry[2].resource/*Condition/null*/.meta.tag[1].system",
+        "rule": "unknown"
+      },
+      {
+        "message": "A configured FHIR profile rule needs attention.",
+        "location": "Bundle.entry[3].resource/*Condition/null*/.meta.tag[0].system",
+        "rule": "unknown"
+      },
+      {
+        "message": "A configured FHIR profile rule needs attention.",
+        "location": "Bundle.entry[3].resource/*Condition/null*/.meta.tag[1].system",
+        "rule": "unknown"
+      },
+      {
+        "message": "A configured FHIR profile rule needs attention.",
+        "location": "Bundle.entry[4].resource/*Condition/null*/.meta.tag[0].system",
+        "rule": "unknown"
+      },
+      {
+        "message": "A configured FHIR profile rule needs attention.",
+        "location": "Bundle.entry[4].resource/*Condition/null*/.meta.tag[1].system",
+        "rule": "unknown"
+      },
+      {
+        "message": "A configured FHIR profile rule needs attention.",
+        "location": "Bundle.entry[5].resource/*Medication/null*/.meta.tag[0].system",
+        "rule": "unknown"
+      },
+      {
+        "message": "A configured FHIR profile rule needs attention.",
+        "location": "Bundle.entry[5].resource/*Medication/null*/.meta.tag[1].system",
+        "rule": "unknown"
+      },
+      {
+        "message": "A configured FHIR profile rule needs attention.",
+        "location": "Bundle.entry[6].resource/*MedicationStatement/null*/.meta.tag[0].system",
+        "rule": "unknown"
+      },
+      {
+        "message": "A configured FHIR profile rule needs attention.",
+        "location": "Bundle.entry[6].resource/*MedicationStatement/null*/.meta.tag[1].system",
+        "rule": "unknown"
+      },
+      {
+        "message": "A configured FHIR profile rule needs attention.",
+        "location": "Bundle.entry[7].resource/*Medication/null*/.meta.tag[0].system",
+        "rule": "unknown"
+      },
+      {
+        "message": "A configured FHIR profile rule needs attention.",
+        "location": "Bundle.entry[7].resource/*Medication/null*/.meta.tag[1].system",
+        "rule": "unknown"
+      },
+      {
+        "message": "A configured FHIR profile rule needs attention.",
+        "location": "Bundle.entry[8].resource/*MedicationStatement/null*/.meta.tag[0].system",
+        "rule": "unknown"
+      },
+      {
+        "message": "A configured FHIR profile rule needs attention.",
+        "location": "Bundle.entry[8].resource/*MedicationStatement/null*/.meta.tag[1].system",
+        "rule": "unknown"
+      },
+      {
+        "message": "A configured FHIR profile rule needs attention.",
+        "location": "Bundle.entry[9].resource/*Medication/null*/.meta.tag[0].system",
+        "rule": "unknown"
+      },
+      {
+        "message": "A configured FHIR profile rule needs attention.",
+        "location": "Bundle.entry[9].resource/*Medication/null*/.meta.tag[1].system",
+        "rule": "unknown"
+      },
+      {
+        "message": "A configured FHIR profile rule needs attention.",
+        "location": "Bundle.entry[10].resource/*MedicationStatement/null*/.meta.tag[0].system",
+        "rule": "unknown"
+      },
+      {
+        "message": "A configured FHIR profile rule needs attention.",
+        "location": "Bundle.entry[10].resource/*MedicationStatement/null*/.meta.tag[1].system",
+        "rule": "unknown"
+      },
+      {
+        "message": "A configured FHIR profile rule needs attention.",
+        "location": "Bundle.entry[11].resource/*Provenance/null*/.meta.tag[0].system",
+        "rule": "unknown"
+      },
+      {
+        "message": "A configured FHIR profile rule needs attention.",
+        "location": "Bundle.entry[11].resource/*Provenance/null*/.meta.tag[1].system",
+        "rule": "unknown"
+      },
+      {
+        "message": "A configured FHIR profile rule needs attention.",
+        "location": "Bundle.entry[11].resource/*Provenance/null*/.meta.tag[2].system",
+        "rule": "unknown"
+      }
+    ]
+  },
+  "validator": "HL7 official validator",
+  "complete": true,
+  "duration_ms": 2329.35,
+  "warm": true
+}

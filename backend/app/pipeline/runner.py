@@ -50,6 +50,9 @@ def run(pages, folder, patient, settings, publish, finish_reader=None):
             masker = Masker(patient, names)
         with measure('extraction'):
             result = extract(ocr_pages, masker, settings)
+        from .dates import document_metadata
+        metadata=document_metadata(ocr_pages,[result]);flags+=metadata.pop('date_flags')
+        publish(**metadata,flags=flags)
         masking_ms=getattr(masker,'masking_ms',0)
         metrics['masking']=round((metrics['masking'] or 0)+masking_ms,2)
         metrics['extraction']=round(max(0,(metrics['extraction'] or 0)-masking_ms),2)
@@ -75,7 +78,7 @@ def run(pages, folder, patient, settings, publish, finish_reader=None):
                 try:
                     texts=job.collect()
                     findings,checked=compare(snapshot,texts)
-                    report=SecondReader(status='complete' if len(texts)==job.expected else 'partial' if texts else 'unavailable',findings=findings,checked_item_ids=checked,completed_at=datetime.now(timezone.utc),message=None if len(texts)==job.expected else 'Some pages could not be checked before the deadline. Review can continue.')
+                    report=SecondReader(status='complete' if len(texts)==job.expected else 'partial' if texts else 'unavailable',findings=findings,checked_item_ids=checked,completed_at=datetime.now(timezone.utc),message=None if len(texts)==job.expected else job.failure_message())
                 except Exception:
                     report=SecondReader(status='unavailable',message='Second check unavailable. Review can continue.',completed_at=datetime.now(timezone.utc))
                 report.duration_ms=round((min(getattr(job,'finished',None) or perf_counter(),job.started+job.settings.timeout)-job.started)*1000,2) if hasattr(job,'started') else 0.0

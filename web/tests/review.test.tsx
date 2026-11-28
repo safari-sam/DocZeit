@@ -57,7 +57,7 @@ describe('compact clinical review',()=>{
     const c=makeCase();c.items[0].flags=['warn:low_ocr_confidence'];mount(c);
     const confirm=await screen.findByRole('button',{name:'Confirm all medications (3)'});
     expect(screen.getByRole('button',{name:'OK: Ramipril 5 mg'})).toBeEnabled();
-    expect(screen.getByRole('button',{name:'OK: Unreadable'})).toBeDisabled();
+    expect(screen.getByRole('button',{name:'OK: Unreadable'})).toBeEnabled();
     const items=c.items.map(i=>({...i,review_status:i.type==='medication' && !i.flags.some(f=>f.startsWith('block:'))?'confirmed':i.review_status})) as Item[];
     vi.mocked(api.confirmAll).mockResolvedValue({items,skipped_item_ids:['med-4'],version:3});
     await userEvent.click(confirm);
@@ -69,7 +69,7 @@ describe('compact clinical review',()=>{
     const c=makeCase();mount(c);
     const ok=await screen.findByRole('button',{name:'OK: Ramipril 5 mg'});
     vi.mocked(api.patchItem).mockResolvedValue({...c,items:c.items.map(i=>i.id==='med-1'?{...i,review_status:'confirmed'}:i) as Item[]});
-    await userEvent.click(ok);expect(api.patchItem).toHaveBeenCalledWith(c.id,'med-1','confirmed');
+    await userEvent.click(ok);expect(api.patchItem).toHaveBeenCalledWith(c.id,'med-1','confirmed',undefined,false,undefined,true);
     expect(screen.getByRole('button',{name:'OK: Ramipril 5 mg'})).toBeDisabled();
   });
   it('still requires explicit patient identity confirmation',async()=>{
@@ -99,6 +99,20 @@ describe('compact clinical review',()=>{
 });
 
 describe('item editor', () => {
+  it('prefills retained handwriting values so Save confirms without retyping', async () => {
+    const c=makeCase();const item=c.items[0];
+    if(item.type!=='medication')throw new Error('Invalid fixture');
+    item.flags=['handwritten','block:handwritten_unclear'];
+    item.name={value:'Colecalciferol',state:'unreadable'};
+    item.schema={value:'Ix wöchentlich (sonntags)',state:'unreadable'};
+    mount(c,'editor');
+    expect(await screen.findByLabelText('Name')).toHaveValue('Colecalciferol');
+    expect(screen.getByLabelText('Schema')).toHaveValue('Ix wöchentlich (sonntags)');
+    vi.mocked(api.patchItem).mockResolvedValue(c);
+    await userEvent.click(screen.getByRole('button',{name:'Save'}));
+    expect(api.patchItem).toHaveBeenCalledWith(c.id,item.id,'confirmed',expect.objectContaining({schema:{value:'Ix wöchentlich (sonntags)',state:'stated'}}),true);
+    expect(await screen.findByText('Review destination')).toBeInTheDocument();
+  });
   it('warns for navigation and hard unload while dirty, and lets the user keep or discard edits', async () => {
     const c = makeCase(); mount(c, 'editor');
     const name = await screen.findByLabelText('Name');
@@ -214,7 +228,7 @@ it.each(['summary','overview'] as const)('opens the clinical summary for a trans
 it('separates handwritten bulk review from printed Confirm all',async()=>{
   const c=makeCase();c.items[0].flags=['handwritten','warn:handwritten_check_source'];mount(c);
   expect(await screen.findByText(/Handwritten notes detected in 2 items/)).toBeInTheDocument();
-  expect(screen.getByText('Handwritten - check source')).toBeInTheDocument();
+  expect(screen.getAllByText('Handwritten - check source').length).toBeGreaterThan(0);
   expect(screen.getByRole('button',{name:'Confirm all medications (2)'})).toBeEnabled();
   const hand=screen.getByRole('button',{name:'Confirm handwritten medications (1)'});
   expect(hand).toBeDisabled();
@@ -224,16 +238,16 @@ it('separates handwritten bulk review from printed Confirm all',async()=>{
   expect(api.confirmAll).toHaveBeenCalledWith(c.id,['med-1'],true);
 });
 
-it('requires a source acknowledgment for individual handwritten OK and blocks unclear handwriting',async()=>{
-  const c=makeCase();c.items[0].flags=['handwritten','warn:handwritten_check_source'];c.items[3].flags.push('block:handwritten_unclear');mount(c);
+it('records an individual OK acknowledgment without requiring an editor or extra checkbox',async()=>{
+  const c=makeCase();c.items[0].flags=['handwritten','block:quote_not_found'];mount(c);
   const ok=await screen.findByRole('button',{name:'OK: Ramipril 5 mg'});
-  expect(ok).toBeDisabled();
-  expect(screen.getByText('Unclear handwriting')).toBeInTheDocument();
-  expect(screen.getByRole('button',{name:'OK: Unreadable'})).toBeDisabled();
-  vi.mocked(api.confirmAll).mockResolvedValue({items:c.items,skipped_item_ids:[],version:3});
-  await userEvent.click(screen.getByRole('checkbox',{name:'I checked this handwritten item against the source'}));
+  expect(ok).toBeEnabled();
+  expect(screen.getAllByText('Quote not found in source - check manually').length).toBeGreaterThan(0);
+  vi.mocked(api.patchItem).mockResolvedValue({...c,items:c.items.map(i=>i.id==='med-1'?{...i,review_status:'confirmed',flags:['handwritten','warn:source_reviewed:quote_not_found','warn:source_reviewed']}:i) as Item[]});
   await userEvent.click(ok);
-  expect(api.confirmAll).toHaveBeenCalledWith(c.id,['med-1'],true);
+  expect(api.patchItem).toHaveBeenCalledWith(c.id,'med-1','confirmed',undefined,false,undefined,true);
+  expect(await screen.findByRole('button',{name:'OK: Ramipril 5 mg'})).toBeDisabled();
+  expect(screen.getAllByText('Quote not found in source - check manually').length).toBeGreaterThan(0);
 });
 
 it('lets a physician exclude unclear handwriting without changing source evidence',async()=>{
