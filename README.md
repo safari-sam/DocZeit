@@ -1,33 +1,89 @@
-# Clinical Capture
+# DocZeit | Clinical Capture
 
-A hackathon prototype with two stages: fast document capture and transcription review on a phone, followed by coding and ISiK import at a simulated hospital workstation. English/German interface; clinical wording, dosage schemas and source quotes stay exactly as documented.
+**More time for patients. Less time retyping clinical documents.**
 
-Choose **English** or **Deutsch** using the language selector on the sign-in page, scanner header or KIS workstation header. Changes apply immediately without resetting the current screen or unsaved fields. Only nonclinical interface preferences (language and optional camera mode) are saved in browser storage. Dates use the selected locale; patient names, extracted clinical text, source quotes, codes and FHIR JSON are never translated. Backend API values remain unchanged. English is the initial default.
+DocZeit is a hackathon prototype that turns photographed clinical documents into source-linked, clinician-reviewed FHIR data. It combines continuous phone scanning, background extraction and a separate hospital coding workflow to demonstrate how paper information can enter existing clinical infrastructure with fewer repeated steps.
+
+## For the hackathon jury
+
+### The problem and our approach
+
+Discharge letters and medication lists contain useful clinical information, but copying them into a hospital information system (KIS) takes time and can introduce transcription errors. DocZeit proposes a practical handoff: capture the document once, review the extracted information beside its source, and deliver structured records to a receiving system.
+
+A medical assistant can capture and submit documents for review; a physician can review and confirm the transcription. The phone sends an intake quickly, while terminology coding and validated chart import happen in the receiving workstation. Receiving an intake does not automatically add its clinical items to the final patient chart.
 
 ```text
-Phone -> Azure OCR + extraction -> physician transcription review
-      -> fast intake acknowledgment -> background R4 intake delivery -> HAPI Task
-KIS   -> Incoming documents -> terminology MCP + coding review
-      -> warm official ISiK validation -> final patient chart
+Phone: continuous capture -> background OCR + extraction -> source-linked review
+                                      |
+                        physician-confirmed transcription
+                                      |
+                        durable delivery queue -> FHIR intake Task
+                                                           |
+Hospital workstation: incoming documents -> MCP terminology + coding review
+                                                           |
+                                   official ISiK validation -> final chart
 ```
 
-## Project overview for the hackathon jury
+### Innovation that saves review time
 
-**Clinical Capture (DocZeit)** turns a paper discharge letter into a traceable, reviewable digital handoff. A medical assistant captures pages on a phone; background processing keeps multi-page capture responsive and preserves source evidence for review. The assistant submits a read-only extraction for physician review. A physician confirms the transcription, then completes terminology coding and finalises the record at a separate hospital-workstation view. Capture and coding are deliberately separate: an intake Task can be received without writing unreviewed clinical content into the patient chart.
+- **Scan continuously:** the in-app rear camera remains open between photos. Tap the shutter for each page, then **OK, continue**. Pages begin processing while the user keeps scanning. Automatic capture is an optional experimental setting; manual capture is the default.
+- **Process incrementally:** a bounded background queue reads and extracts pages, carries preceding section/table context, and reconciles duplicates and supported split rows before review. Retakes cancel obsolete work so old results cannot reappear.
+- **Review with evidence:** diagnoses appear first, followed by medications. Compact cards provide OK, Edit and Source, with source crops and full-page highlights. Section confirmation reduces repeated clicks while individual concerns remain visible.
+- **Keep clinical meaning intact:** original quotes, German abbreviations, certainty markers and dosage schemas remain as written. An English/German interface translates controls, not clinical content.
+- **Generate a deterministic summary:** code builds the patient summary only from confirmed/edited items, excludes rejected items, separates stopped medication and groups source-grounded dates. Ages use the selected KIS patient's birth date. No AI writes the summary, and missing dates or clinical details are not silently inferred.
 
-The prototype connects existing components rather than replacing them: Azure Document Intelligence and GPT-4.1 support extraction; HAPI FHIR is the local receiving server; standard FHIR R4 resources and a configured ISiK adapter demonstrate the KIS handoff; and a local, read-only Model Context Protocol (MCP) server exposes terminology search and validation to the workstation. The durable outbox, idempotent delivery and FHIR Task let the phone hand off quickly while delivery and later coding proceed independently. HAPI is a demo integration target, not a connection to a live hospital.
+### Integration with existing infrastructure
 
-### Privacy, security and clinical guardrails
+The implemented integration target is a **HAPI FHIR test server**, acting as a simulated KIS. The backend exports **FHIR R4 (4.0.1)** using configured **ISiK profiles** for diagnoses and medication information, together with the original document and provenance. Patient and encounter selection use the receiving server's identifiers.
 
-- Server-enforced roles separate assistant capture from physician review, approval and coding. Sessions use HTTP-only cookies with a 30-minute inactivity timeout, and case actions are audited with the acting user.
-- Patient selection comes from the case record. A detected identity mismatch blocks the normal review path; only an explicit, audited physician acknowledgment can continue, and document details never overwrite the selected patient.
-- Extracted items retain source evidence for human confirmation, editing or rejection. Optional second-reader findings flag discrepancies but do not silently change clinical values. Coding suggestions are constrained to catalogue candidates, require a human decision, and the complete FHIR transaction cannot be finalised if validation reports errors.
-- Original pages are sent to the configured OCR provider(s); GPT extraction receives locally masked OCR text. MCP receives only locally masked diagnosis wording, drug names or codes—not patient records, source quotes or page images. The received source PDF and FHIR resources are stored in HAPI; local source files are removed after delivery acknowledgment, while the outbox retains retry and receipt data.
-- Seeded PIN accounts and the local HAPI setup are hackathon/demo infrastructure, not production authentication or a live hospital deployment. Real use requires institution-approved identity, transport, storage, vendor integration and operational controls.
+A durable outbox separates phone acknowledgment from delivery. Retries, conditional resource creation and transfer identifiers support recovery without silently duplicating imports. A FHIR Task represents the incoming coding work. The receiving workstation reads its patient charts and imported records from HAPI through backend FHIR searches, independently of capture-case memory. This provides an observable integration demonstration: the receiving side can show records that were actually delivered.
 
-### Integration roadmap
+The browser uses relative `/api` paths through the web server; it never connects directly to FHIR. A single HTTPS tunnel on port 5173 supports the phone demo. Extraction uses Azure Document Intelligence and GPT-4.1. An optional independent Mistral OCR reader can flag disagreements or possible missed items without silently replacing the primary extraction.
 
-The prototype already demonstrates the FHIR R4/ISiK boundary and an MCP terminology connector. The same integration seams could support a hospital-specific KIS/EHR connector, approved medication or terminology services, and identity/SSO or other clinical-system connectors. Those are future integrations, not implemented or connected in this demo; each would need its own authorization, data-minimization, conformance and clinical validation.
+### MCP: bounded access to clinical terminology
+
+A local, read-only **Model Context Protocol (MCP)** service exposes ICD-10-GM search, entry lookup and validation, ATC lookup/validation, and catalogue version information. The workstation calls these tools with locally masked diagnosis wording, drug names or codes. Patient records, source images and full source quotes are not part of the terminology tool inputs.
+
+Coding suggestions are restricted to returned catalogue candidates or **No code**, and require a clinician's decision. The model cannot invent an arbitrary code outside the supplied candidate list. Catalogue versions and demo-subset status are exposed so the scope of a suggestion is visible. MCP provides a reusable tool boundary for connecting additional approved terminology services later.
+
+### Safety guardrails and human responsibility
+
+- **Identity checks:** page-level OCR checks names and dates of birth against the selected patient, with additional notices for differences between adjacent pages or missing identifiers. Page notices are advisory. A case-level identity concern requires explicit physician acknowledgment; document identity never overwrites the selected KIS patient.
+- **Grounding:** extracted values retain immutable source evidence. Dates must appear in the item's quote/referenced lines or in document OCR as appropriate; unsupported dates are dropped with a warning. Certainty and medication status remain tied to source markers.
+- **Visible uncertainty:** low-quality scans, unclear handwriting, missing quote matches and other source-check concerns are explained on the card. Individual OK records explicit physician acknowledgment without forcing an edit. Original concerns remain in warnings, edit history and the exported source annotation; acknowledgment does not claim successful machine verification. Bulk review does not silently clear source blocks.
+- **Source-controlled changes:** editing records who changed what and when. Rejected items stay out of the clinical summary and chart export. Retake, delete and reorder invalidate dependent processing where needed.
+- **Reliable progression:** failed or unfinished uploads are not silently skipped. Review ownership and role checks are enforced by the backend. Final KIS import cannot complete while the official validator reports errors.
+
+DocZeit supports transcription and review. It does not establish diagnoses, prescribe treatment or replace clinical judgment.
+
+### Data protection and security: implemented controls
+
+Images stay in browser memory rather than localStorage, sessionStorage or IndexedDB; object URLs are released when no longer needed. Only nonclinical preferences such as language and camera mode are stored in browser storage. Camera streams stop on close, navigation or page hiding. Credentials remain on the backend.
+
+Original pages are sent to the configured OCR provider(s). GPT extraction receives locally masked OCR text; masking reduces exposure but must not be presented as guaranteed anonymization. The original PDF and imported FHIR records remain in the receiving server. Local temporary source files are removed after delivery acknowledgment, while the durable outbox retains delivery/receipt information and reviewed data needed for recovery.
+
+Server-enforced roles distinguish assistant capture from physician review and coding. Sessions use HTTP-only cookies and a 30-minute inactivity timeout. Review locks, edit history, provenance and audit events record accountable actions. An HTTPS tunnel protects the browser connection during the phone demonstration; it does not make the entire demo deployment production-ready.
+
+The seeded PIN accounts, local storage/server configuration and HAPI deployment are **demo infrastructure**. This prototype makes no claim of production security certification, GDPR certification, gematik certification or connection to TUM systems. Real deployment requires institution-approved authentication/SSO, access policies, provider agreements, retention controls, encryption and operational review.
+
+### Connector roadmap: planned, not yet implemented
+
+The current ISiK adapter, FHIR client, delivery queue and MCP tools provide starting points for hospital connectors. Next steps are a configurable hospital endpoint/authentication setup, a `/metadata` capability check, patient/encounter identifier mapping, and explicit delivery receipts for each target.
+
+A real KIS may expose a different inbox or import workflow from our demonstration Task. Its connector must adapt to that supported workflow. Where direct FHIR import is unavailable, an adapter could use the hospital's existing integration gateway, agreed HL7 v2 messages or a vendor API. Further connectors could provide institutional SSO and approved terminology/medication services. These are roadmap items and require vendor access and testing; standards-valid JSON alone does not guarantee plug-and-play compatibility with every KIS.
+
+### Inspectable evidence for the jury
+
+The [demo-proof folder](demo-proof/START-HERE.txt) contains fictional-data artifacts from an end-to-end test:
+
+| Artifact | What it demonstrates |
+| --- | --- |
+| [FHIR transaction JSON](demo-proof/export.fhir.json) | Production-adapter output regenerated from the confirmed fictional intake stored in HAPI: diagnoses, medication information, original PDF and provenance. |
+| [Official validation report](demo-proof/validation-report.json) | Complete result: **0 errors, 61 warnings**. Warnings are included rather than hidden. |
+| [Received FHIR resources](demo-proof/received-from-kis.fhir.json) | Twelve resources read back from HAPI using a completed intake Task's outputs. |
+| [Evidence metadata](demo-proof/evidence.json) | Task status, timestamp, resource counts, catalogue scope and artifact origin. |
+
+These files demonstrate standardized export and test-server receipt. The transaction is regenerated, not a historical HTTP request recording. For a live demonstration, scan the fictional [dated letter](fixtures/letters/letter_dates.pdf), review it, send it to intake, complete coding at the workstation and inspect the received resources.
 
 ## Install and run locally
 
@@ -102,22 +158,22 @@ Sessions use HTTP-only cookies and expire after 30 minutes of inactivity; passiv
 
 ## Stage 1: capture and confirm the transcription
 
-1. Sign in and choose **Scan new document**. Search by name, birth date, patient number or case number; confirm the selected patient. Six fictional patients are seeded in HAPI. **New patient** registers a Patient and active Encounter when needed.
-2. Capture a page, choose **Add page** for another, or upload images/PDFs. Every selected page must upload before **Process** becomes available. Failed uploads stay visible with Retry. Delete, reorder, retake and document labels are supported while capturing.
+1. Sign in and choose **Scan new document**. Search by name, birth date, patient number or case number; confirm the selected patient. The default directory seeds six fictional patients in HAPI; `DEMO_PATIENT_IDS` can restrict seeding to a chosen subset. This setting does not delete existing server records. **New patient** registers a Patient and active Encounter when needed.
+2. Open **Capture page**, take successive photos in the same camera session, then choose **OK, continue** to process. Alternatively upload images/PDFs and use **Process**. Every selected page must upload before continuing. Failed uploads stay visible with Retry. Delete, reorder, retake and document labels are supported while capturing.
 3. Review diagnoses first, then medications. Use OK, Edit, Source or each section's Confirm all. Medical assistants have a read-only preview and submit to a physician's queue. Review locks prevent simultaneous capture-review edits.
 4. Check **I have reviewed all items**, then **Send to KIS**. The phone immediately opens **Sent to KIS intake - captured and reviewed in m:ss**, with clinical summary, stopped-medication badges, scan/document dates and Processing times.
 
-The pre-send path uses Pydantic and local safety checks only: identity must be resolved, every item confirmed/edited/rejected, and all non-rejected blocks resolved. There is no ICD suggestion, ATC lookup, ISiK build or validator call in capture. Explicit document codes remain visible as **code from document**, with no catalogue lookup. The doctor's decision confirms the transcription, not downstream coding.
+The pre-send path uses Pydantic and local safety checks only: identity must be resolved, every item confirmed/edited/rejected, and source concerns individually acknowledged with OK, resolved in Edit, or excluded by rejection. There is no ICD suggestion, ATC lookup, ISiK build or validator call in capture. Explicit document codes remain visible as **code from document**, with no catalogue lookup. The doctor's decision confirms the transcription, not downstream coding.
 
 A mismatch shows document details alongside the stored patient record. A physician can select the correct patient in a new capture, or explicitly acknowledge the mismatch and continue with the stored record. Document demographics never overwrite that record. The finding, reviewer and acknowledgment remain audited.
 
 ### Camera guide and automatic capture
 
-**The normal native phone camera is the default.** The settings gear in the app header (also available at sign-in and in the KIS header) contains **Auto capture (experimental)**, which is off initially. Enable it only when you want to test the camera guide; switch it off to restore native capture. Only this nonclinical preference is remembered on the device. Background processing, review and uploads work the same in either mode.
+**Continuous manual capture is the default.** The in-app camera stays open after each photo. The settings gear in the app header (also available at sign-in and in the KIS header) contains **Auto capture (experimental)**, which is off initially. Enable it to test automatic detection; switch it off to use the manual shutter. Only this nonclinical preference is remembered on the device. Native capture remains a fallback.
 
 With that setting enabled, on the phone's HTTPS tunnel URL choose **Capture page** and allow camera access. The in-app camera requests the rear camera with no microphone. Place a flat page on a contrasting background, keep all four edges visible, and hold still. A tracked outline turns green before automatic capture. The detected page is cropped with a safety margin, straightened and fitted to the existing maximum image size; the normal quality check and upload pipeline still run. No preview frames leave the device.
 
-After a shot, briefly lift/remove the page, then position the next one. A page-change/ink-fingerprint guard prevents repeated automatic shots of a static page. The camera stays open as pages upload and start background processing. Choose **Done scanning** to review the page list and press Process. A blur/darkness warning opens the existing Retake/Keep anyway card; upload failures require review and cannot be skipped. The selected patient and early mismatch warning remain visible in the camera; automatic capture pauses on a mismatch until locally acknowledged. That acknowledgment does not resolve the physician's backend identity gate.
+After a shot, briefly lift/remove the page, then position the next one. A page-change/ink-fingerprint guard prevents repeated automatic shots of a static page. The camera stays open as pages upload and start background processing. Choose **OK, continue** to process all uploaded pages directly, or **Close camera** to return to the page list. A blur/darkness warning opens the existing Retake/Keep anyway card; upload failures require review and cannot be skipped. The selected patient and early mismatch warning remain visible in the camera; automatic capture pauses on a mismatch until locally acknowledged. That acknowledgment does not resolve the physician's backend identity gate.
 
 The manual shutter and **Auto capture** toggle remain available. Manual capture preserves the full frame, so an uncertain or stale edge estimate cannot trim the source. **Use phone camera instead** opens the original native camera flow if permission, live preview or detection is unavailable. Low-contrast backgrounds, glossy/folded pages, very similar pages or unclear edges may require manual capture. Detection uses conservative browser-side heuristics, not a guarantee of legibility. Camera resolution/focus depend on the device and browser; test on the intended phone. Guide thresholds, stability delay, page-change guard and analysis rate are grouped in `web/src/cameraDetection.ts`.
 
