@@ -4,7 +4,6 @@
 
 DocZeit is a hackathon prototype that turns photographed clinical documents into source-linked, clinician-reviewed FHIR data. It combines continuous phone scanning, background extraction and a separate hospital coding workflow to demonstrate how paper information can enter existing clinical infrastructure with fewer repeated steps.
 
-
 ### The problem and our approach
 
 Discharge letters and medication lists contain useful clinical information, but copying them into a hospital information system (KIS) takes time and can introduce transcription errors. DocZeit proposes a practical handoff: capture the document once, review the extracted information beside its source, and deliver structured records to a receiving system.

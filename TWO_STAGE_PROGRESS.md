@@ -95,3 +95,11 @@ Continuous manual phone capture (2026-11-28):
 - OK, continue stops the camera and starts processing all saved pages. It is disabled during capture/upload or unresolved failures. Close camera returns to page management. Native-camera fallback remains available for unsupported browsers/permission problems.
 - Quality Retake/Keep anyway decisions now render inside the camera portal, retaining focus containment and preventing an invisible pending decision behind the scanner. Camera stream cleanup remains unchanged.
 - Verification: 82 frontend tests passed; TypeScript/production build passed. Tests cover two manual captures on one stream, disabled finish until ready, one-click processing after captures and in-camera quality decisions. Web rebuilt. Physical iPhone testing remains manual.
+
+Official ICD-10-GM catalogue installation (2026-11-28):
+- Downloaded the official BfArM 2026 systematic metadata archive through its download-conditions form. Retained original files, readme, conditions and reviewed 2026-01-28 corrigenda locally under ignored data/icd10gm. Installation manifest records source URL, classification date and SHA-256.
+- Loaded 16,905 entries / 14,370 terminal codes. Added explicit official metadata parsing (T/N field 2, dotted code field 7, complete title field 9) and excluded mortality/morbidity lists. Original source data remains unchanged. Age metadata and prior-year mappings are not used by this loader.
+- Rebuilt backend and terminology-mcp only; live MCP catalogue_info confirms 2026 and demo_subset=false. Search, exact code lookup and terminal validation passed against the full catalogue. HAPI and its clinical records were not recreated.
+- Verification: 227 backend tests passed, 1 skipped. Demo-search test isolated to its fixture so a local full installation does not change its expected ranking.
+- Removed unused Docker build cache (20.31 GB plus 427 MB older cache) during a slow rebuild; no images/containers/volumes or app data removed. Initial PowerShell free-space output was misread as zero; direct Python disk check confirmed 706 GB free.
+- Existing README.md user edits preserved. Changes are uncommitted; catalogue files remain excluded from Git. Full coverage does not guarantee that a clinical observation has a suitable code suggestion.

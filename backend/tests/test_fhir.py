@@ -67,7 +67,11 @@ def test_bundle_filters_rejected_and_uses_conditional_references():
     assert bundle == build_bundle(approved, get_config())
 
 
-def test_catalogue_normalization_and_terminal_codes(tmp_path):
+def test_catalogue_normalization_and_terminal_codes(tmp_path,monkeypatch):
+    # Keep this demo-search regression deterministic after a full local install.
+    import clinical_terminology.icd10gm as catalogue_module
+    fixture=json.loads((ROOT/'fixtures/icd10gm_demo_subset.json').read_text(encoding='utf-8'))
+    monkeypatch.setattr(catalogue_module,'load_catalogue',lambda:({r['code']:r for r in fixture['codes']},True))
     assert normalize('V.a. Übergewicht') == normalize('Verdacht auf Uebergewicht')
     assert normalize('Z.n. Fraktur') == normalize('Zustand nach Fraktur')
     assert normalize('Vaskulitis') == 'vaskulitis'
@@ -104,3 +108,17 @@ def test_validation_outcome_sanitizes_provider_values():
     report = parse_outcome({'resourceType':'OperationOutcome','issue':[{'severity':'error','code':'required','diagnostics':'secret document text', 'expression':['Bundle.entry[0]']}]})
     assert report['errors']['count'] == 1 and report['complete']
     assert 'secret' not in json.dumps(report)
+
+
+def test_official_bfarm_metadata_uses_documented_columns_and_skips_statistical_lists(tmp_path):
+    rows=[
+      '3;N;X;01;A00;A00.-;A00;A00;Fictional category;Category;;;V;V',
+      '4;T;X;01;A00;A00.0;A00.0;A000;Fictional complete title;Much longer parent title that must not replace the class title;Child;;P;P',
+    ]
+    (tmp_path/'icd10gm2026syst_kodes.txt').write_text('\n'.join(rows),encoding='utf-8')
+    (tmp_path/'mortl1_2026.txt').write_text('A00.0;Incorrect statistical label',encoding='utf-8')
+    loaded=read_txt(tmp_path)
+    assert loaded['A00.0']['display']=='Fictional complete title'
+    assert loaded['A00.0']['terminal'] is True and loaded['A00']['terminal'] is False
+    (tmp_path/'icd10gm2026syst_kodes.txt').write_text('unexpected;columns',encoding='utf-8')
+    with pytest.raises(ValueError,match='Unexpected BfArM'):read_txt(tmp_path)

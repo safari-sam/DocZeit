@@ -31,10 +31,20 @@ def read_txt(folder):
     catalogue = {}
     readmes = '\n'.join(decode(path) for path in folder.rglob('*') if path.is_file() and ('readme' in path.name.lower() or 'liesmich' in path.name.lower()))
     for path in sorted(path for path in folder.rglob('*') if path.is_file() and path.suffix.lower() == '.txt'):
-        if any(term in path.name.lower() for term in ('readme', 'liesmich', 'kapitel', 'gruppen', 'ueberleitung')): continue
+        if any(term in path.name.lower() for term in ('readme', 'liesmich', 'kapitel', 'gruppen', 'ueberleitung', 'mortl', 'morbl')): continue
         rows = list(csv.reader(decode(path).splitlines(), delimiter=';'))
         rows = [row for row in rows if len(row) >= 2]
         if not rows: continue
+        if re.fullmatch(r'icd10gm\d{4}syst_kodes\.txt',path.name,re.I):
+            # Official metadata specification: field 2 T/N, field 7 dotted code,
+            # field 9 complete class title. Do not guess these from text lengths.
+            for row in rows:
+                if len(row)<9 or row[1] not in {'T','N'} or not CODE.fullmatch(row[6]):
+                    raise ValueError('Unexpected BfArM systematic metadata columns')
+                code,title=row[6],row[8]
+                if not title:raise ValueError('BfArM code has no class title')
+                catalogue[code]={'code':code,'display':title,'terminal':row[1]=='T'}
+            continue
         header = [normalize(cell) for cell in rows[0]]
         code_index = next((i for i, value in enumerate(header) if value in {'code', 'kode', 'icd code', 'icd kode', 'schluesselnummer', 'kode mit punkt'}), None)
         title_index = next((i for i, value in enumerate(header) if value in {'title', 'titel', 'bezeichnung', 'langtext', 'titel des kodes', 'klassentitel'}), None)
